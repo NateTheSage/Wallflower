@@ -7,6 +7,7 @@
 
 import Foundation
 import Combine
+import RedditClient
 
 public struct RedditError: Decodable {
     public let message: String?
@@ -16,6 +17,10 @@ public struct RedditError: Decodable {
         switch error {
         case let .redditAPIError(error, _):
             return error
+        case .readOnly:
+            return RedditError(message: "Not available when browsing without an account", error: 403)
+        case let .client(error):
+            return RedditError(message: error.localizedDescription, error: nil)
         default:
             return RedditError(message: "Unknown error", error: -999)
         }

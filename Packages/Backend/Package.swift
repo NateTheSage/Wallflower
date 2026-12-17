@@ -6,7 +6,7 @@ import PackageDescription
 let package = Package(
     name: "Backend",
     platforms: [
-        .macOS("11"), .iOS("14"), .tvOS("14"), .watchOS("7")
+        .macOS("12"), .iOS("15")
     ],
     products: [
         .library(
@@ -15,11 +15,12 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/kishikawakatsumi/KeychainAccess", from: "4.2.0"),
+        .package(path: "../RedditClient"),
     ],
     targets: [
         .target(
             name: "Backend",
-            dependencies: ["KeychainAccess"],
+            dependencies: ["KeychainAccess", .product(name: "RedditClient", package: "RedditClient")],
             resources: [.process("Resources")]),
         .testTarget(
             name: "BackendTests",
