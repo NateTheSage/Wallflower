@@ -9,11 +9,14 @@ let package = Package(
     ],
     products: [
         .library(name: "RedditClient", targets: ["RedditClient"]),
+        .library(name: "RedditLibrary", targets: ["RedditLibrary"]),
         .executable(name: "reddit-probe", targets: ["RedditProbe"]),
     ],
     targets: [
         .target(name: "RedditClient"),
+        .target(name: "RedditLibrary"),
         .executableTarget(name: "RedditProbe", dependencies: ["RedditClient"]),
         .testTarget(name: "RedditClientTests", dependencies: ["RedditClient"]),
+        .testTarget(name: "RedditLibraryTests", dependencies: ["RedditLibrary"]),
     ]
 )

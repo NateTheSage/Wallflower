@@ -51,6 +51,26 @@ subscriptions, saved posts and history on the device.
 - **Not yet built in Xcode.** The changed Backend files were only type-checked on Linux
   against OpenCombine.
 
+- `RedditLibrary` (a second target in `Packages/RedditClient`): everything that replaces
+  the Reddit account, kept on the device. It covers:
+  - subscriptions, stored in a sorted list. Names are cleaned up from any common form:
+    `swift`, `r/swift`, `/r/swift/` or a full reddit.com link;
+  - groups of subreddits, standing in for multireddits;
+  - saved posts and comments;
+  - read history, which can be paused, is capped at 5,000 entries, and moves a revisited
+    post to the top;
+  - import of its own JSON export, the original RedditOS favorites file, pasted lists and
+    `r/a+b+c` links, and the `subscribed_subreddits.csv`, `saved_posts.csv` and
+    `saved_comments.csv` files from Reddit's personal data export. Imports only add; they
+    never remove or overwrite;
+  - `LibraryStore`, which keeps one JSON file in Application Support. Writes replace the
+    whole file in one step. An unreadable file is renamed and kept, and a file from a newer
+    version opens read-only. On first launch it brings in the original RedditOS favorites;
+  - `FeedPlan`, which builds the home feed as combined `r/a+b+c/<sort>` requests (split
+    when large) and merges the results.
+- 35 unit tests for it; 47 in the package in total, all passing on Linux.
+- Not yet used by the app: that comes with the UI work below.
+
 ## Next steps
 
 1. Run `swift run reddit-probe` on a Mac, from a home connection.
@@ -68,11 +88,8 @@ subscriptions, saved posts and history on the device.
    - `Endpoint` cases `me`, `mineSubscriptions`, `mineMulti`, `vote`, `visits`, `save`,
      `unsave`, `subscribe` and `accessToken`.
 4. Show `RedditClientError` messages where lists would otherwise be empty.
-5. Local features:
-   - local subscriptions (build on favorites; the home feed is one `r/a+b+c` request);
-   - local multireddits;
-   - locally saved posts and comments, and read history;
-   - JSON import and export.
+5. Connect `RedditLibrary` to the app: sidebar subscriptions and groups, a home feed,
+   local Subscribe and Save buttons, Saved and History screens, and Import/Export menu items.
 6. Modernize:
    - Swift 6 and async/await instead of Combine;
    - `@Observable` (macOS 14) and `NavigationSplitView`;
