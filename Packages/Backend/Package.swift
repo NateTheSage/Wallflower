@@ -20,7 +20,9 @@ let package = Package(
     targets: [
         .target(
             name: "Backend",
-            dependencies: ["KeychainAccess", .product(name: "RedditClient", package: "RedditClient")],
+            dependencies: ["KeychainAccess",
+                           .product(name: "RedditClient", package: "RedditClient"),
+                           .product(name: "RedditLibrary", package: "RedditClient")],
             resources: [.process("Resources")]),
         .testTarget(
             name: "BackendTests",

@@ -10,6 +10,7 @@ import Backend
 
 struct PostDetailActionsView: View {
     @ObservedObject var viewModel: PostViewModel
+    @ObservedObject private var library = LocalLibrary.shared
     @State private var showPicker = false
     
     var body: some View {
@@ -32,20 +33,25 @@ struct PostDetailActionsView: View {
                                        sharingItems: [viewModel.post.redditURL ?? ""]))
             
 
-            Button(action: {
-                viewModel.toggleSave()
-            }, label: {
-                Label(viewModel.post.saved ? "Saved" : "Save",
-                      systemImage: viewModel.post.saved ? "bookmark.fill": "bookmark")
-                    .foregroundColor(viewModel.post.saved ? .accentColor : .white)
-            }).buttonStyle(BorderlessButtonStyle())
-            
-            Button(action: {
-                
-            }, label: {
-                Label("Report", systemImage: "flag")
-                    .foregroundColor(.white)
-            }).buttonStyle(BorderlessButtonStyle())
+            if library.isDownloading(viewModel.post) {
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .scaleEffect(0.5)
+                        .frame(width: 16, height: 16)
+                    Text("Saving…")
+                }
+            } else {
+                let saved = library.isSaved(viewModel.post)
+                Button(action: {
+                    viewModel.toggleSave()
+                }, label: {
+                    Label(saved ? "Saved offline" : "Save offline",
+                          systemImage: saved ? "arrow.down.circle.fill" : "arrow.down.circle")
+                        .foregroundColor(saved ? .accentColor : .white)
+                })
+                .buttonStyle(BorderlessButtonStyle())
+                .help(saved ? "Remove the saved copy" : "Download this post and its comments to read offline")
+            }
         }
     }
 }

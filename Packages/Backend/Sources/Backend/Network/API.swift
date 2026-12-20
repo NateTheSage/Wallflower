@@ -12,9 +12,15 @@ public class API {
 
     init(client: RedditClient = .shared) {
         self.client = client
-        decoder = JSONDecoder()
+        decoder = Self.makeDecoder()
+    }
+
+    /// The decoder settings Reddit's JSON needs, also used for saved posts read from disk.
+    static func makeDecoder() -> JSONDecoder {
+        let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         decoder.dateDecodingStrategy = .secondsSince1970
+        return decoder
     }
 
     /// Fetches and decodes `endpoint`. Only GET requests are made: anything that would change

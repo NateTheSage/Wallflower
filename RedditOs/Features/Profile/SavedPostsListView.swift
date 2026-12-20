@@ -9,18 +9,17 @@ import SwiftUI
 import Backend
 
 struct SavedPostsListView: View {
-    @EnvironmentObject private var currentUser: CurrentUserStore
+    @ObservedObject private var library = LocalLibrary.shared
     @State private var displayMode = SubredditPostRow.DisplayMode.large
     
+    /// Posts saved on this Mac, newest first. They open from the saved copy when Reddit can't be reached.
     var body: some View {
         PostsListView(header: { EmptyView() },
-                      posts: currentUser.savedPosts,
+                      posts: library.savedPosts,
                       displayMode: $displayMode) {
-        currentUser.fetchSaved(after: currentUser.savedPosts?.last)
-      }.onAppear {
-        currentUser.fetchSaved(after: nil)
-      }
-      .navigationTitle("Saved")
+            // Everything saved is already loaded.
+        }
+        .navigationTitle("Saved offline")
  
     }
 }

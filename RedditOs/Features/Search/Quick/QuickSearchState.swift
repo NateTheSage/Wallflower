@@ -14,7 +14,7 @@ class QuickSearchState: ObservableObject {
     @Published var searchText = ""
     @Published var results: [SubredditSmall]?
     @Published var postResults: [SubredditPost]?
-    @Published var filteredSubscriptions: [Subreddit]?
+    @Published var filteredSubscriptions: [LibrarySubreddit]?
     @Published var trending: TrendingSubreddits?
     @Published var isLoading = false
     
@@ -51,7 +51,7 @@ class QuickSearchState: ObservableObject {
                 if text.isEmpty {
                     w.filteredSubscriptions = nil
                 } else {
-                    w.filteredSubscriptions = w.currentUser.subscriptions.filter{ $0.displayName.lowercased().contains(text.lowercased()) }
+                    w.filteredSubscriptions = LocalLibrary.shared.subscriptions.filter{ $0.name.lowercased().contains(text.lowercased()) }
                 }
             })
             .store(in: &cancellableSet)

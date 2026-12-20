@@ -19,28 +19,9 @@ class CommentViewModel: ObservableObject {
         self.comment = comment
     }
     
-    func postVote(vote: Vote) {
-        let oldValue = comment.likes
-        let cancellable = comment.vote(vote: vote)
-            .receive(on: DispatchQueue.main)
-            .sink{ [weak self] response in
-                if response.error != nil {
-                    self?.comment.likes = oldValue
-                }
-            }
-        cancellableStore.append(cancellable)
-    }
-    
+    /// Bookmarks the comment on this Mac, or removes the bookmark.
     func toggleSave() {
-        let oldValue = comment.saved
-        let cancellable = (comment.saved == true ? comment.unsave() : comment.save())
-            .receive(on: DispatchQueue.main)
-            .sink{ [weak self] response in
-                if response.error != nil {
-                    self?.comment.saved = oldValue
-                }
-            }
-        cancellableStore.append(cancellable)
+        LocalLibrary.shared.toggleSave(comment)
     }
     
 }

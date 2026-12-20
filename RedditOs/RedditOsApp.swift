@@ -13,6 +13,7 @@ import Backend
 struct RedditOsApp: App {
     @StateObject private var uiState = UIState()
     @StateObject private var localData = LocalDataStore.shared
+    @StateObject private var localLibrary = LocalLibrary.shared
     private let searchText = QuickSearchState()
     
     @SceneBuilder
@@ -36,6 +37,12 @@ struct RedditOsApp: App {
                 OauthClient.shared.handleNextURL(url: url)
             }
             .sheet(item: $uiState.presentedSheetRoute, content: { $0.makeView() })
+            .alert(isPresented: Binding(get: { localLibrary.lastError != nil },
+                                        set: { if !$0 { localLibrary.dismissError() } })) {
+                Alert(title: Text("Library"),
+                      message: Text(localLibrary.lastError ?? ""),
+                      dismissButton: .default(Text("OK")))
+            }
         }
         .commands {
             CommandMenu("Subreddit") {
@@ -79,27 +86,14 @@ struct RedditOsApp: App {
                 Button(action: {
                     uiState.selectedPost?.toggleSave()
                 }) {
-                    Text(uiState.selectedPost?.post.saved == true ? "Unsave" : "Save")
+                    if let post = uiState.selectedPost?.post, localLibrary.isSaved(post) {
+                        Text("Remove Saved Copy")
+                    } else {
+                        Text("Save Offline")
+                    }
                 }
                 .disabled(uiState.selectedPost == nil)
                 .keyboardShortcut("s", modifiers: .command)
-                
-                Divider()
-                Button(action: {
-                    uiState.selectedPost?.postVote(vote: .upvote)
-                }) {
-                    Text("Upvote")
-                }
-                .disabled(uiState.selectedPost == nil)
-                .keyboardShortcut(.upArrow, modifiers: .shift)
-                
-                Button(action: {
-                    uiState.selectedPost?.postVote(vote: .downvote)
-                }) {
-                    Text("Downvote")
-                }
-                .disabled(uiState.selectedPost == nil)
-                .keyboardShortcut(.downArrow, modifiers: .shift)
             }
             
             #if DEBUG

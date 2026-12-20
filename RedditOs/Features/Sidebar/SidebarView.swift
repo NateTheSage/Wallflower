@@ -13,6 +13,7 @@ struct SidebarView: View {
     @EnvironmentObject private var uiState: UIState
     @EnvironmentObject private var localData: LocalDataStore
     @EnvironmentObject private var currentUser: CurrentUserStore
+    @ObservedObject private var library = LocalLibrary.shared
         
     @State private var isSearchPopoverPresented = false
     @State private var isHovered = false
@@ -45,15 +46,7 @@ struct SidebarView: View {
     
     
     private var subscriptionsHeader: some View {
-        HStack(spacing: 8) {
-            Text(SidebarItem.subscription.title())
-            if currentUser.isRefreshingSubscriptions {
-                ProgressView()
-                    .progressViewStyle(CircularProgressViewStyle())
-                    .frame(width: 15, height: 15)
-                    .scaleEffect(0.5)
-            }
-        }
+        Text(SidebarItem.subscription.title())
     }
     
     private var favoritesHeader: some View {
@@ -104,21 +97,9 @@ struct SidebarView: View {
     }
     
     private var accountSection: some View {
-        Section(header: Text(SidebarItem.account.title())) {
-            NavigationLink(destination: ProfileView()) {
-                if let user = currentUser.user {
-                    Label(user.name, systemImage: "person.crop.circle")
-                } else {
-                    Label("Profile", systemImage: "person.crop.circle")
-                }
-            }.tag("profile")
-            Label("Inbox", systemImage: "envelope")
-            NavigationLink(destination: SubmittedPostsListView()) {
-                Label("Posts", systemImage: "square.and.pencil")
-            }.tag("Posts")
-            Label("Comments", systemImage: "text.bubble")
+        Section(header: Text("Library")) {
             NavigationLink(destination: SavedPostsListView()) {
-                Label("Saved", systemImage: "archivebox")
+                Label("Saved offline", systemImage: "archivebox")
             }.tag("Saved")
         }.listItemTint(.redditBlue)
     }
@@ -158,32 +139,18 @@ struct SidebarView: View {
     
     @ViewBuilder
     private var subscriptionSection: some View {
-        if currentUser.user != nil, (!currentUser.subscriptions.isEmpty || currentUser.isRefreshingSubscriptions) {
+        if !library.subscriptions.isEmpty {
             Section(header: subscriptionsHeader) {
-                ForEach(currentUser.subscriptions) { reddit in
-                    HStack {
-                        SidebarSubredditRow(name: reddit.displayName,
-                                            iconURL: reddit.iconImg)
-                            .tag(reddit.displayName)
-                        Spacer()
-                        if isHovered {
-                            let isfavorite = localData.favorites.first(where: { $0.name == reddit.displayName}) != nil
-                            Button {
-                                if isfavorite {
-                                    localData.remove(favoriteNamed: reddit.displayName)
-                                } else {
-                                    localData.add(favorite: SubredditSmall.makeSubredditSmall(with: reddit))
-                                }
-                            } label: {
-                                Image(systemName: isfavorite ? "star.fill" : "star")
-                                    .imageScale(.large)
-                                    .foregroundColor(.yellow)
-                                    .opacity(/*@START_MENU_TOKEN@*/0.8/*@END_MENU_TOKEN@*/)
+                ForEach(library.subscriptions) { sub in
+                    SidebarSubredditRow(name: sub.name,
+                                        iconURL: sub.iconURL?.absoluteString)
+                        .tag(sub.name)
+                        .contextMenu {
+                            Button("Unsubscribe") {
+                                library.toggleSubscription(to: sub.name)
                             }
-                            .buttonStyle(BorderlessButtonStyle())
                         }
-                    }
-                }.animation(nil, value: isHovered)
+                }
             }.listItemTint(.redditBlue)
         }
     }

@@ -72,6 +72,42 @@ public actor RedditClient {
         }
     }
 
+    // MARK: - Media
+
+    /// Downloads an image or other file hosted by Reddit itself (such as i.redd.it), for saving
+    /// a post. Other hosts are refused, so saving never contacts a third-party site. Media
+    /// doesn't count against the API pace, but a cancelled task still stops the download.
+    public func getMedia(_ url: URL, maxBytes: Int = 25_000_000) async throws -> Data {
+        guard Self.isRedditMediaURL(url) else {
+            throw RedditClientError.forbidden(reason: "not a Reddit media address")
+        }
+        var request = URLRequest(url: url)
+        request.setValue(configuration.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(configuration.acceptLanguage, forHTTPHeaderField: "Accept-Language")
+        try Task.checkCancellation()
+        let (data, response) = try await send(request)
+        guard let http = response as? HTTPURLResponse else { throw RedditClientError.invalidResponse }
+        guard (200...299).contains(http.statusCode) else {
+            throw http.statusCode == 404 ? RedditClientError.notFound : RedditClientError.httpStatus(http.statusCode)
+        }
+        guard data.count <= maxBytes else {
+            throw RedditClientError.httpStatus(413)
+        }
+        return data
+    }
+
+    /// True for https addresses on the hosts Reddit serves images and media from: redd.it,
+    /// redditmedia.com and redditstatic.com, with their subdomains. reddit.com itself is not
+    /// included: its addresses are pages, not media. No user names or passwords.
+    public static func isRedditMediaURL(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https", url.user == nil, url.password == nil,
+              let host = url.host?.lowercased() else {
+            return false
+        }
+        let hosts = ["redd.it", "redditmedia.com", "redditstatic.com"]
+        return hosts.contains { host == $0 || host.hasSuffix("." + $0) }
+    }
+
     // MARK: - Cookies
 
     /// Changes what happens to Reddit's cookies from now on. Moving away from `.persistent`

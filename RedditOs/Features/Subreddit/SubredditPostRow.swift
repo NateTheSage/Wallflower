@@ -36,6 +36,7 @@ struct SubredditPostRow: View, Equatable {
     private let postId: String
     
     @StateObject var viewModel: PostViewModel
+    @ObservedObject private var library = LocalLibrary.shared
     @Binding var displayMode: DisplayMode
     
     @Environment(\.openURL) private var openURL
@@ -61,7 +62,7 @@ struct SubredditPostRow: View, Equatable {
                                 .fontWeight(.bold)
                                 .font(.body)
                                 .lineLimit(displayMode.numberOfLines())
-                                .foregroundColor(viewModel.post.visited ? .gray : nil)
+                                .foregroundColor(library.hasVisited(viewModel.post) ? .gray : nil)
                                 .help(viewModel.post.title)
                             HStack {
                                 if let richText = viewModel.post.linkFlairRichtext, !richText.isEmpty {
@@ -91,14 +92,9 @@ struct SubredditPostRow: View, Equatable {
         .padding(.vertical, 8)
         .contextMenu {
             Button {
-                viewModel.postVote(vote: .upvote)
-            } label: { Text("Upvote") }
-            Button {
-                viewModel.postVote(vote: .downvote)
-            } label: { Text("Downvote") }
-            Button {
                 viewModel.toggleSave()
-            } label: { Text(viewModel.post.saved ? "Unsave": "Save") }
+            } label: { Text(library.isSaved(viewModel.post) ? "Remove Saved Copy" : "Save Offline") }
+            .disabled(library.isDownloading(viewModel.post))
             Button {
                 if let url = viewModel.post.redditURL {
                     openURL(url)

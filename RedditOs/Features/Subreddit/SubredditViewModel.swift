@@ -106,25 +106,9 @@ class SubredditViewModel: ObservableObject {
             .store(in: &cancellableSet)
     }
     
+    /// Subscriptions are kept on this Mac; nothing is sent to Reddit.
     func toggleSubscribe() {
-        if subreddit?.userIsSubscriber == true {
-            subreddit?.unSubscribe()
-               .receive(on: DispatchQueue.main)
-               .sink { [weak self] response in
-                   if response.error != nil {
-                       self?.subreddit?.userIsSubscriber = true
-                   }
-               }
-               .store(in: &cancellableSet)
-        } else {
-            subreddit?.subscribe()
-                .receive(on: DispatchQueue.main)
-                .sink { [weak self] response in
-                    if response.error != nil {
-                        self?.subreddit?.userIsSubscriber = false
-                    }
-                }
-                .store(in: &cancellableSet)
-        }
+        LocalLibrary.shared.toggleSubscription(to: subreddit?.displayName ?? name,
+                                               iconURL: subreddit?.iconImg)
     }
 }

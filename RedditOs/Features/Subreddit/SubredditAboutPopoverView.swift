@@ -11,6 +11,7 @@ import Backend
 struct SubredditAboutPopoverView: View {
     @EnvironmentObject private var localData: LocalDataStore
     @ObservedObject var viewModel: SubredditViewModel
+    @ObservedObject private var library = LocalLibrary.shared
     @State private var isSubscribeHovered = false
     
     var isFavorite: Bool {
@@ -21,7 +22,7 @@ struct SubredditAboutPopoverView: View {
     }
     
     var isSubscriber: Bool {
-        viewModel.subreddit?.userIsSubscriber == true
+        library.isSubscribed(to: viewModel.subreddit?.displayName ?? viewModel.name)
     }
     
     var body: some View {

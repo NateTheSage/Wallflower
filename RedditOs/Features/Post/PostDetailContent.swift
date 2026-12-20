@@ -16,6 +16,14 @@ struct PostDetailContent: View {
     @Binding var redrawLink: Bool
     @AppStorage(SettingsKey.link_previews_enabled) private var linkPreviews = false
     
+    /// Uses the saved copy of the image when the post was saved offline.
+    private func image(for url: URL) -> KFImage {
+        if let local = LocalLibrary.shared.localImage(for: url, postID: listing.id) {
+            return KFImage(source: .provider(LocalFileImageDataProvider(fileURL: local)))
+        }
+        return KFImage(url)
+    }
+    
     @ViewBuilder
     var body: some View {
         if let text = listing.selftext ?? listing.description {
@@ -35,7 +43,7 @@ struct PostDetailContent: View {
             if realURL.pathExtension == "jpg" || realURL.pathExtension == "png" {
                 HStack {
                     Spacer()
-                    KFImage(realURL)
+                    image(for: realURL)
                         .resizable()
                         .aspectRatio(contentMode: .fit)
                         .background(Color.gray)

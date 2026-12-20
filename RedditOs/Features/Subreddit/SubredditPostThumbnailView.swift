@@ -11,6 +11,7 @@ import Kingfisher
 
 struct SubredditPostThumbnailView: View {
     @ObservedObject var viewModel: PostViewModel
+    @ObservedObject private var library = LocalLibrary.shared
     
     private var post: SubredditPost {
         viewModel.post
@@ -41,14 +42,14 @@ struct SubredditPostThumbnailView: View {
                     }
                 }
             }
-            if post.saved {
+            if library.isSaved(post) {
                 Image(systemName: "bookmark.fill")
                     .imageScale(.medium)
                     .foregroundColor(.accentColor)
                     .padding(.leading, 6)
                     .padding(.top, -2)
                     .transition(.move(edge: .top))
-                    .animation(.interactiveSpring(), value: post.saved)
+                    .animation(.interactiveSpring(), value: library.isSaved(post))
             }
         }.padding(4)
     }

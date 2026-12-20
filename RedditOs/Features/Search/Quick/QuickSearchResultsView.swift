@@ -76,7 +76,7 @@ struct QuickSearchResultsView: View {
                         .foregroundColor(.textColor)
                 } else {
                     ForEach(subs) { sub in
-                        makeSubRow(icon: sub.iconImg, name: sub.displayName)
+                        makeSubRow(icon: sub.iconURL?.absoluteString, name: sub.name)
                     }
                 }
             }

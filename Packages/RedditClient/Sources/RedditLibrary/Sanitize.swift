@@ -1,4 +1,5 @@
 import Foundation
+import RedditClient
 
 /// Checks for everything stored in the library. Library files can come from anywhere (an
 /// export someone shared, a hand-edited file), so every field that later becomes a link, an
@@ -45,13 +46,9 @@ enum Sanitize {
     /// An image the app may load by itself: https and hosted by Reddit. Anything else could be
     /// used to track the person or to reach devices on their network.
     static func image(_ raw: String?) -> String? {
-        guard let link = webLink(raw), let components = URLComponents(string: link),
-              components.scheme?.lowercased() == "https",
-              let host = components.host?.lowercased() else {
+        guard let link = webLink(raw), let url = URL(string: link), RedditClient.isRedditMediaURL(url) else {
             return nil
         }
-        let redditHosts = ["redd.it", "redditmedia.com", "redditstatic.com", "reddit.com"]
-        guard redditHosts.contains(where: { host == $0 || host.hasSuffix("." + $0) }) else { return nil }
         return link
     }
 

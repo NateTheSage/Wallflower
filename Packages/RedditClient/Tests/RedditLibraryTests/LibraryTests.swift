@@ -507,7 +507,7 @@ final class LibrarySafetyTests: XCTestCase {
         XCTAssertNotNil(Sanitize.image("https://i.redd.it/abc.jpg"))
         XCTAssertNotNil(Sanitize.image("https://preview.redd.it/abc.jpg?width=640"))
         XCTAssertNotNil(Sanitize.image("https://styles.redditmedia.com/x.png"))
-        for hostile in ["http://i.redd.it/abc.jpg", "https://i.redd.it.evil.example/a.png", "https://evilredd.it/a.png",
+        for hostile in ["https://www.reddit.com/gallery/abc", "http://i.redd.it/abc.jpg", "https://i.redd.it.evil.example/a.png", "https://evilredd.it/a.png",
                         "https://user@i.redd.it/a.png", "https://192.168.1.1/a.png", "file:///etc/passwd", "self", "default"] {
             XCTAssertNil(Sanitize.image(hostile), hostile)
         }

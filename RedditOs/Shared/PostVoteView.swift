@@ -8,35 +8,20 @@
 import SwiftUI
 import Backend
 
+/// The post's score. Voting needs a Reddit account, so there are no vote buttons.
 struct PostVoteView: View {
     @ObservedObject var viewModel: PostViewModel
     
     var body: some View {
         VStack(spacing: 2) {
-            Button(action: {
-                viewModel.postVote(vote: viewModel.post.likes == true ? .neutral : .upvote)
-            },
-            label: {
-                Image(systemName: "arrowtriangle.up.circle")
-                    .resizable()
-                    .frame(width: 16, height: 16)
-                    .foregroundColor(viewModel.post.likes == true ? .accentColor : nil)
-            }).buttonStyle(BorderlessButtonStyle())
-            
+            Image(systemName: "arrow.up")
+                .imageScale(.small)
+                .foregroundColor(.gray)
             Text(viewModel.post.ups.toRoundedSuffixAsString())
                 .fontWeight(.bold)
                 .minimumScaleFactor(0.1)
                 .lineLimit(1)
-            
-            Button(action: {
-                viewModel.postVote(vote: viewModel.post.likes == false ? .neutral : .downvote)
-            },
-            label: {
-                Image(systemName: "arrowtriangle.down.circle")
-                    .resizable()
-                    .frame(width: 16, height: 16)
-                    .foregroundColor(viewModel.post.likes == false ? .redditBlue : nil)
-            }).buttonStyle(BorderlessButtonStyle())
+                .help("Score")
         }
         .frame(width: 40)
         .padding(4)

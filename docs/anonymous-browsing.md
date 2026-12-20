@@ -69,7 +69,6 @@ subscriptions, saved posts and history on the device.
   - `FeedPlan`, which builds the home feed as combined `r/a+b+c/<sort>` requests (split
     when large) and merges the results.
 - 35 unit tests for it; 47 in the package in total, all passing on Linux.
-- Not yet used by the app: that comes with the UI work below.
 
 ## Security and usability review (20 December 2026)
 
@@ -101,9 +100,36 @@ New settings (Settings > General > Privacy, not yet built in Xcode):
 
 Still open:
 - Errors still show as empty lists (to fix in the UI work).
-- The vote, save and subscribe buttons still show and fail (to be removed in the UI work).
 - No "Clear history and cache" option yet.
 - The old login code and Keychain tokens are still there (to be removed in the UI work).
+
+## Local subscribe, no voting, save offline (20 December 2026)
+
+Nothing in the app sends anything to Reddit any more. In detail:
+- **Subscribe** adds the subreddit to the local library. The sidebar's Subscriptions list
+  comes from there (right-click to unsubscribe), and quick search filters it.
+- **Voting is gone.** Posts and comments show their score only. The Upvote and Downvote
+  menu items and the Reply and Report buttons are removed.
+- **Save** ("Save offline") downloads the whole post: its JSON with up to 500 comments, and
+  its images and gallery from Reddit's media hosts (up to 40 files, 25 MB each). They go to
+  Application Support/RedditOS/Saved Posts/<post id>/. Saving again replaces the copy;
+  unsaving deletes it. While it downloads the button shows "Saving…", and a failure shows an
+  alert. The library's Saved offline screen lists saved posts. Their comments and images come
+  from the saved copy when Reddit can't be reached.
+- Saving a comment bookmarks it locally (no download).
+- Read posts are greyed using the local history; opening a post adds it.
+- Backend: `vote`, `save`, `unsave`, `visit`, `subscribe` and `unSubscribe` and their
+  `Endpoint` cases are removed, along with `Vote.swift`. `LocalLibrary` connects the
+  library and the archive to SwiftUI.
+- Package: `SavedPostArchive`, `PostDownloader` and `RedditClient.getMedia` (Reddit media
+  hosts only). The test that a gallery link isn't treated as an image found a real bug:
+  `www.reddit.com/gallery/…` counted as a media address. Fixed: reddit.com isn't a media host.
+- 69 package tests pass; Backend type-checks against OpenCombine on Linux. The SwiftUI
+  changes are not built yet (no Mac).
+
+Not done yet: videos and images on other sites aren't saved; the account section still
+has old screens in code (not in the sidebar); the old Profile, Inbox, Posts and Comments
+items are gone from the sidebar.
 
 ## Next steps
 
@@ -115,15 +141,10 @@ Still open:
    - the account parts of `CurrentUserStore`;
    - the Profile, Saved and Submitted screens, and the account subscriptions and
      multireddits in the sidebar;
-   - the vote, save and subscribe buttons and menu items (in `RedditOsApp.swift`,
-     `PostVoteView`, `SubredditPostRow`, `CommentVoteView`, `CommentActionsView`,
-     `PostDetailActions*`, `SubredditAboutPopoverView`, and the Post and Comment
-     view models);
-   - `Endpoint` cases `me`, `mineSubscriptions`, `mineMulti`, `vote`, `visits`, `save`,
-     `unsave`, `subscribe` and `accessToken`.
+   - `Endpoint` cases `me`, `mineSubscriptions`, `mineMulti` and `accessToken`.
 4. Show `RedditClientError` messages where lists would otherwise be empty.
-5. Connect `RedditLibrary` to the app: sidebar subscriptions and groups, a home feed,
-   local Subscribe and Save buttons, Saved and History screens, and Import/Export menu items.
+5. Finish connecting `RedditLibrary`: groups, a home feed, a History screen, and
+   Import/Export menu items.
 6. Modernize:
    - Swift 6 and async/await instead of Combine;
    - `@Observable` (macOS 14) and `NavigationSplitView`;

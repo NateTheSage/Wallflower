@@ -25,49 +25,30 @@ class PostViewModel: ObservableObject {
         self.post = post
     }
     
+    /// Adds the post to the local reading history.
     func postVisit() {
-        let oldValue = post.visited
-        let cancellable = post.visit()
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] response in
-                if response.error != nil {
-                    self?.post.visited = oldValue
-                }
-            }
-        cancellableStore.append(cancellable)
+        LocalLibrary.shared.recordVisit(post)
     }
     
-    func postVote(vote: Vote) {
-        let oldValue = post.likes
-        let cancellable = post.vote(vote: vote)
-            .receive(on: DispatchQueue.main)
-            .sink{ [weak self] response in
-                if response.error != nil {
-                    self?.post.likes = oldValue
-                }
-            }
-        cancellableStore.append(cancellable)
-    }
-    
+    /// Saves the whole post (with comments and Reddit-hosted images) for reading offline, or
+    /// removes the saved copy.
     func toggleSave() {
-        let oldValue = post.saved
-        let cancellable = (post.saved ? post.unsave() : post.save())
-            .receive(on: DispatchQueue.main)
-            .sink{ [weak self] response in
-                if response.error != nil {
-                    self?.post.saved = oldValue
-                }
-            }
-        cancellableStore.append(cancellable)
+        LocalLibrary.shared.toggleSave(post, commentSort: commentsSort.rawValue)
     }
     
+    /// Loads comments from Reddit. If that fails and the post was saved, shows the saved ones.
     func fechComments() {
         comments = nil
+        let postID = post.id
         let cancellable = Comment.fetch(subreddit: post.subreddit, id: post.id, sort: commentsSort)
             .receive(on: DispatchQueue.main)
             .map{ $0.last?.comments }
             .sink{ [weak self] comments in
-                self?.comments = comments
+                if let comments = comments, !comments.isEmpty {
+                    self?.comments = comments
+                } else {
+                    self?.comments = LocalLibrary.shared.archivedComments(postID) ?? comments
+                }
             }
         cancellableStore.append(cancellable)
     }

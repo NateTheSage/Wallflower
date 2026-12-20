@@ -3,14 +3,12 @@ import Foundation
 public enum Endpoint {
     case subreddit(name: String, sort: String?)
     case subredditAbout(name: String)
-    case subscribe
     case searchSubreddit
     case search
     case searchPosts(name: String)
     case comments(name: String, id: String)
     case accessToken
     case me, mineSubscriptions, mineMulti
-    case vote, visits, save, unsave
     case userAbout(username: String)
     case userOverview(usernmame: String)
     case userSaved(username: String)
@@ -30,8 +28,6 @@ public enum Endpoint {
             }
         case .searchSubreddit:
             return "api/search_subreddits"
-        case .subscribe:
-            return "api/subscribe"
         case let .comments(name, id):
             return "r/\(name)/comments/\(id)"
         case .accessToken:
@@ -44,14 +40,6 @@ public enum Endpoint {
             return "api/multi/mine"
         case let .subredditAbout(name):
             return "r/\(name)/about"
-        case .vote:
-            return "api/vote"
-        case .visits:
-            return "api/store_visits"
-        case .save:
-            return "api/save"
-        case .unsave:
-            return "api/unsave"
         case let .userAbout(username):
             return "user/\(username)/about"
         case let .userOverview(username):
