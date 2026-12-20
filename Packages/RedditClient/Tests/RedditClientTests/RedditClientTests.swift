@@ -88,12 +88,14 @@ final class RedditClientTests: XCTestCase {
         StubURLProtocol.reset([])
     }
 
-    private func makeClient(minimumRequestInterval: TimeInterval = 1, maxRetries: Int = 2) -> RedditClient {
+    private func makeClient(minimumRequestInterval: TimeInterval = 1, burstSize: Int = 1, maxRetries: Int = 2) -> RedditClient {
         let sessionConfiguration = URLSessionConfiguration.ephemeral
         sessionConfiguration.protocolClasses = [StubURLProtocol.self]
         let configuration = RedditClient.Configuration(acceptLanguage: "en-GB, en;q=0.9",
                                                        minimumRequestInterval: minimumRequestInterval,
-                                                       maxRetries: maxRetries)
+                                                       burstSize: burstSize,
+                                                       maxRetries: maxRetries,
+                                                       cookiePolicy: .none)
         let clock = self.clock!
         return RedditClient(configuration: configuration,
                             session: URLSession(configuration: sessionConfiguration),
@@ -128,7 +130,8 @@ final class RedditClientTests: XCTestCase {
         let request = try XCTUnwrap(StubURLProtocol.recordedRequests.first)
         XCTAssertEqual(request.url?.absoluteString, "https://www.reddit.com/r/swift/hot.json?after=t3_abc&limit=2")
         XCTAssertEqual(request.httpMethod, "GET")
-        XCTAssertEqual(request.value(forHTTPHeaderField: "User-Agent"), RedditClient.Configuration.safariUserAgent)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "User-Agent"), client.configuration.userAgent)
+        XCTAssertTrue(client.configuration.userAgent.contains("Safari/605.1.15"))
         XCTAssertEqual(request.value(forHTTPHeaderField: "Accept-Language"), "en-GB, en;q=0.9")
         XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
     }
@@ -251,4 +254,120 @@ final class RedditClientTests: XCTestCase {
 
         XCTAssertEqual(clock.sleeps, [12], "waits until the limit resets")
     }
+
+    // MARK: - Burst and cancellation
+
+    func testBurstGoesOutThenSteadyPace() async throws {
+        let ok = StubURLProtocol.Stub(status: 200, headers: Self.json, body: Data("{}".utf8))
+        StubURLProtocol.reset(Array(repeating: ok, count: 5))
+        let client = makeClient(minimumRequestInterval: 1, burstSize: 3)
+
+        for path in ["r/a", "r/b", "r/c", "r/d", "r/e"] {
+            _ = try await client.get(path: path)
+        }
+
+        XCTAssertEqual(clock.sleeps, [1, 1], "three at once, then one a second")
+    }
+
+    func testCancelledRequestIsNeverSent() async throws {
+        let ok = StubURLProtocol.Stub(status: 200, headers: Self.json, body: Data("{}".utf8))
+        StubURLProtocol.reset([ok, ok])
+        let sessionConfiguration = URLSessionConfiguration.ephemeral
+        sessionConfiguration.protocolClasses = [StubURLProtocol.self]
+        let client = RedditClient(configuration: .init(minimumRequestInterval: 0.5, burstSize: 1, cookiePolicy: .none),
+                                  session: URLSession(configuration: sessionConfiguration))
+
+        _ = try await client.get(path: "r/first")
+        let waiting = Task { try await client.get(path: "r/abandoned") }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        waiting.cancel()
+
+        do {
+            _ = try await waiting.value
+            XCTFail("a cancelled request should not complete")
+        } catch is CancellationError {
+        } catch {
+            XCTFail("expected CancellationError, got \(error)")
+        }
+        XCTAssertEqual(StubURLProtocol.recordedRequests.map { $0.url?.path }, ["/r/first.json"])
+    }
 }
+
+/// Uses real time, because the problem it guards against only shows when requests really wait.
+final class RedditClientTimingTests: XCTestCase {
+    func testSimultaneousRequestsAreStillSpacedOut() async throws {
+        let ok = StubURLProtocol.Stub(status: 200, headers: ["Content-Type": "application/json"], body: Data("{}".utf8))
+        StubURLProtocol.reset(Array(repeating: ok, count: 4))
+        let sessionConfiguration = URLSessionConfiguration.ephemeral
+        sessionConfiguration.protocolClasses = [StubURLProtocol.self]
+        let client = RedditClient(configuration: .init(minimumRequestInterval: 0.3, burstSize: 1, cookiePolicy: .none),
+                                  session: URLSession(configuration: sessionConfiguration))
+
+        let start = Date()
+        _ = try await client.get(path: "r/first")
+        async let a = client.get(path: "r/a")
+        async let b = client.get(path: "r/b")
+        async let c = client.get(path: "r/c")
+        _ = try await (a, b, c)
+
+        XCTAssertEqual(StubURLProtocol.recordedRequests.count, 4)
+        XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(start), 0.85,
+                                    "three requests made together after the first take about 3 x 0.3 s, not 0.3 s")
+    }
+}
+
+final class RedditClientSettingsTests: XCTestCase {
+    func testSafariUserAgentFollowsMacOS() {
+        func version(_ major: Int, _ minor: Int) -> String {
+            let agent = RedditClient.Configuration.safariUserAgent(
+                macOSVersion: OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: 0))
+            XCTAssertTrue(agent.hasPrefix("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15"))
+            return String(agent.split(separator: " ").first { $0.hasPrefix("Version/") } ?? "")
+        }
+        XCTAssertEqual(version(12, 6), "Version/15.6")
+        XCTAssertEqual(version(15, 2), "Version/18.2")
+        XCTAssertEqual(version(26, 1), "Version/26.1")
+        XCTAssertEqual(version(27, 0), "Version/27.0")
+    }
+
+    func testCookiePolicyIsStoredAndDefaultsToSession() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "RedditClientTests-\(UUID().uuidString)"))
+        XCTAssertEqual(CookiePolicy.stored(in: defaults), .session)
+        CookiePolicy.persistent.store(in: defaults)
+        XCTAssertEqual(CookiePolicy.stored(in: defaults), .persistent)
+        defaults.set("nonsense", forKey: CookiePolicy.defaultsKey)
+        XCTAssertEqual(CookiePolicy.stored(in: defaults), .session)
+    }
+
+    func testSessionConfigurationPerCookiePolicy() {
+        let never = RedditClient.makeSessionConfiguration(.none)
+        XCTAssertFalse(never.httpShouldSetCookies)
+        XCTAssertNil(never.httpCookieStorage)
+        XCTAssertEqual(never.httpCookieAcceptPolicy, .never)
+
+        let session = RedditClient.makeSessionConfiguration(.session)
+        XCTAssertTrue(session.httpShouldSetCookies)
+        XCTAssertNotNil(session.httpCookieStorage)
+        XCTAssertFalse(session.httpCookieStorage === HTTPCookieStorage.shared, "session cookies stay in memory")
+
+        let persistent = RedditClient.makeSessionConfiguration(.persistent)
+        XCTAssertTrue(persistent.httpCookieStorage === HTTPCookieStorage.shared)
+    }
+
+    func testRedditCookieDomains() {
+        XCTAssertTrue(RedditClient.isRedditDomain(".reddit.com"))
+        XCTAssertTrue(RedditClient.isRedditDomain("www.reddit.com"))
+        XCTAssertFalse(RedditClient.isRedditDomain("notreddit.com"))
+        XCTAssertFalse(RedditClient.isRedditDomain("reddit.com.evil.example"))
+    }
+
+    func testWebLinksAlwaysStayOnReddit() {
+        XCTAssertEqual(RedditWebLink.url(forPath: "/r/swift/comments/abc/title/")?.absoluteString,
+                       "https://www.reddit.com/r/swift/comments/abc/title/")
+        for hostile in ["@evil.example/phish", ".evil.example/phish", "//evil.example/x",
+                        "/r/x?redirect=https://evil.example", "%40evil.example/x", "https://evil.example/x"] {
+            XCTAssertEqual(RedditWebLink.url(forPath: hostile)?.host, "www.reddit.com", hostile)
+        }
+    }
+}
+

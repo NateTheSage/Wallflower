@@ -14,7 +14,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "RedditClient"),
-        .target(name: "RedditLibrary"),
+        .target(name: "RedditLibrary", dependencies: ["RedditClient"]),
         .executableTarget(name: "RedditProbe", dependencies: ["RedditClient"]),
         .testTarget(name: "RedditClientTests", dependencies: ["RedditClient"]),
         .testTarget(name: "RedditLibraryTests", dependencies: ["RedditLibrary"]),

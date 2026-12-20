@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import RedditClient
 
 extension ListingResponse where T == Comment {
     public var comments: [Comment] {
@@ -31,8 +32,7 @@ public struct Comment: Decodable, Identifiable {
     
     public let permalink: String?
     public var permalinkURL: URL? {
-        guard let permalink = permalink else { return nil }
-        return URL(string: "https://reddit.com\(permalink)")
+        permalink.flatMap(RedditWebLink.url(forPath:))
     }
     
     public let authorFlairRichtext: [FlairRichText]?

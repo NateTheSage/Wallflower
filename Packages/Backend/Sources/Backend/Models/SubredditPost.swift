@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import RedditClient
 
 public struct SubredditPost: Decodable, Identifiable, Hashable {
     public static func == (lhs: SubredditPost, rhs: SubredditPost) -> Bool {
@@ -56,10 +57,7 @@ public struct SubredditPost: Decodable, Identifiable, Hashable {
     public var visited: Bool
     public var saved: Bool
     public var redditURL: URL? {
-        if let permalink = permalink, let url = URL(string: "https://reddit.com\(permalink)") {
-            return url
-        }
-        return nil
+        permalink.flatMap(RedditWebLink.url(forPath:))
     }
     public var likes: Bool?
 }

@@ -71,6 +71,40 @@ subscriptions, saved posts and history on the device.
 - 35 unit tests for it; 47 in the package in total, all passing on Linux.
 - Not yet used by the app: that comes with the UI work below.
 
+## Security and usability review (20 December 2026)
+
+Fixed:
+- **Imported files could point links and images anywhere.** For example, a permalink of
+  `@evil.example/x` turned `"https://reddit.com" + permalink` into a link to evil.example.
+  Now:
+  - every library item is checked as it is read or saved: ids must be Reddit ids;
+    permalinks must be plain `/r/` or `/u/` paths; links must be http(s); images must be
+    https on Reddit's own hosts; text is length-capped;
+  - links to reddit.com are built with `RedditWebLink`, which always keeps the host
+    www.reddit.com, in the library and in Backend's models;
+  - `Subreddit.redditURL` no longer force-unwraps.
+- **Request spacing broke when screens asked at the same time** (measured: three requests
+  0.00 s apart). Each request now reserves its place before waiting. Tested with real timing.
+- **Slowness.** A burst of 4 requests is allowed before the 1-per-second pace. Requests for
+  screens that have closed are cancelled, give up their place, and aren't sent.
+- **The Safari version in the User-Agent was fixed at 18.2.** It now follows the installed
+  macOS (macOS 15.2 gives Safari 18.2; from macOS 26 the numbers match).
+- **A damaged library file that couldn't be renamed** made the library read-only without
+  saying why. It now reports `unreadableFileKept`.
+- The storage file is written compactly; exports stay indented.
+
+New settings (Settings > General > Privacy, not yet built in Xcode):
+- **Show link previews**: off by default. When off, a link post shows a plain link, and
+  nothing is fetched from the linked site until it's clicked.
+- **Reddit cookies**: keep between launches, keep until the app quits (the default), or
+  don't keep. Moving away from "keep between launches" deletes the stored Reddit cookies.
+
+Still open:
+- Errors still show as empty lists (to fix in the UI work).
+- The vote, save and subscribe buttons still show and fail (to be removed in the UI work).
+- No "Clear history and cache" option yet.
+- The old login code and Keychain tokens are still there (to be removed in the UI work).
+
 ## Next steps
 
 1. Run `swift run reddit-probe` on a Mac, from a home connection.

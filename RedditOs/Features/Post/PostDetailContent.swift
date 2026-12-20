@@ -14,6 +14,7 @@ import MarkdownUI
 struct PostDetailContent: View {
     let listing: SubredditPost
     @Binding var redrawLink: Bool
+    @AppStorage(SettingsKey.link_previews_enabled) private var linkPreviews = false
     
     @ViewBuilder
     var body: some View {
@@ -42,8 +43,16 @@ struct PostDetailContent: View {
                         .padding()
                     Spacer()
                 }
-            } else if listing.selftext == nil || listing.selftext?.isEmpty == true {
-                LinkPresentationView(url: realURL, redraw: $redrawLink)
+            } else if (listing.selftext == nil || listing.selftext?.isEmpty == true),
+                      realURL.scheme == "https" || realURL.scheme == "http" {
+                if linkPreviews {
+                    LinkPresentationView(url: realURL, redraw: $redrawLink)
+                } else {
+                    // Without a preview nothing is fetched until the person clicks.
+                    Link(destination: realURL) {
+                        Label(realURL.host ?? realURL.absoluteString, systemImage: "link")
+                    }
+                }
             }
         }
     }

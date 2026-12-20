@@ -34,10 +34,11 @@ public enum LibraryTransfer {
         var library: Library
     }
 
-    /// The library as JSON, in the format both the storage file and exports use.
-    public static func encode(_ library: Library, savedAt: Date) throws -> Data {
+    /// The library as JSON, in the format both the storage file and exports use. Exports are
+    /// indented for people to read; the storage file is compact, since it is rewritten often.
+    public static func encode(_ library: Library, savedAt: Date, readable: Bool = true) throws -> Data {
         let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.outputFormatting = readable ? [.prettyPrinted, .sortedKeys] : [.sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         return try encoder.encode(Document(format: formatName, version: currentVersion, savedAt: savedAt, library: library))
     }

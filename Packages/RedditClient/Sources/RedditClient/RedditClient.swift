@@ -4,34 +4,49 @@ import FoundationNetworking
 #endif
 
 /// Reads public Reddit content the way a logged-out web visitor does: no account, no token,
-/// browser-style headers, cookies kept between requests, and a human reading pace.
+/// browser-style headers, and a human reading pace.
 ///
-/// Every request goes through this actor one at a time, so pacing and back-off apply to the
-/// whole app rather than to each screen separately.
+/// All requests share one schedule: a short burst is allowed (as when a browser opens a page),
+/// then requests are spaced out. Each request reserves its place in the schedule before it
+/// waits, so requests made at the same moment from different screens are still spaced out.
+/// A request whose task is cancelled (say, the screen that wanted it was closed) gives up its
+/// place and is never sent.
 public actor RedditClient {
     public static let shared = RedditClient()
 
     public nonisolated let configuration: Configuration
     /// The most recent rate-limit headers Reddit sent, if it sent any.
     public private(set) var rateLimit: RateLimitStatus?
+    /// What happens to Reddit's cookies. Change it with `setCookiePolicy(_:)`.
+    public private(set) var cookiePolicy: CookiePolicy
 
-    private let session: URLSession
+    private var session: URLSession
+    private let sessionWasProvided: Bool
     private let sleep: @Sendable (TimeInterval) async throws -> Void
     private let now: @Sendable () -> Date
-    private var lastRequestStart: Date?
+
+    // Request schedule: a token bucket that may go negative. Each request takes one token;
+    // a negative balance is the queue of requests already waiting.
+    private var tokens: Double
+    private var lastRefill: Date?
+    private var pausedUntil: Date?
 
     public init(configuration: Configuration = Configuration(),
                 session: URLSession? = nil,
                 sleep: @escaping @Sendable (TimeInterval) async throws -> Void = RedditClient.taskSleep,
                 now: @escaping @Sendable () -> Date = { Date() }) {
         self.configuration = configuration
-        self.session = session ?? URLSession(configuration: Self.makeSessionConfiguration(configuration))
+        self.cookiePolicy = configuration.cookiePolicy
+        self.session = session ?? URLSession(configuration: Self.makeSessionConfiguration(configuration.cookiePolicy))
+        self.sessionWasProvided = session != nil
         self.sleep = sleep
         self.now = now
+        self.tokens = Double(max(1, configuration.burstSize))
     }
 
     /// Fetches `path` from Reddit. With `json` (the default) `.json` is appended, so `r/swift/hot`
-    /// fetches `https://www.reddit.com/r/swift/hot.json`.
+    /// fetches `https://www.reddit.com/r/swift/hot.json`. Throws `CancellationError` if the
+    /// calling task is cancelled.
     public func get(path: String, query: [String: String] = [:], json: Bool = true) async throws -> Data {
         let url = makeURL(path: path, query: query, json: json)
         var request = URLRequest(url: url)
@@ -57,6 +72,35 @@ public actor RedditClient {
         }
     }
 
+    // MARK: - Cookies
+
+    /// Changes what happens to Reddit's cookies from now on. Moving away from `.persistent`
+    /// deletes the Reddit cookies already stored.
+    public func setCookiePolicy(_ policy: CookiePolicy) {
+        guard policy != cookiePolicy else { return }
+        if cookiePolicy == .persistent {
+            Self.deleteStoredRedditCookies()
+        }
+        cookiePolicy = policy
+        policy.store()
+        if !sessionWasProvided {
+            session.finishTasksAndInvalidate()
+            session = URLSession(configuration: Self.makeSessionConfiguration(policy))
+        }
+    }
+
+    /// Deletes Reddit's cookies from the app's permanent cookie store.
+    public static func deleteStoredRedditCookies(from storage: HTTPCookieStorage = .shared) {
+        for cookie in storage.cookies ?? [] where Self.isRedditDomain(cookie.domain) {
+            storage.deleteCookie(cookie)
+        }
+    }
+
+    static func isRedditDomain(_ domain: String) -> Bool {
+        let host = domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        return host == "reddit.com" || host.hasSuffix(".reddit.com")
+    }
+
     // MARK: - Request building
 
     nonisolated func makeURL(path: String, query: [String: String], json: Bool) -> URL {
@@ -77,12 +121,25 @@ public actor RedditClient {
         return components.url ?? url
     }
 
-    static func makeSessionConfiguration(_ configuration: Configuration) -> URLSessionConfiguration {
-        let sessionConfiguration = URLSessionConfiguration.default
-        // Keep Reddit's logged-out visitor cookies between requests, like a browser.
-        sessionConfiguration.httpCookieStorage = HTTPCookieStorage.shared
-        sessionConfiguration.httpShouldSetCookies = true
-        sessionConfiguration.httpCookieAcceptPolicy = .always
+    static func makeSessionConfiguration(_ cookiePolicy: CookiePolicy) -> URLSessionConfiguration {
+        let sessionConfiguration: URLSessionConfiguration
+        switch cookiePolicy {
+        case .persistent:
+            sessionConfiguration = .default
+            sessionConfiguration.httpCookieStorage = HTTPCookieStorage.shared
+            sessionConfiguration.httpShouldSetCookies = true
+            sessionConfiguration.httpCookieAcceptPolicy = .always
+        case .session:
+            // An ephemeral configuration keeps cookies in memory only: gone when the app quits.
+            sessionConfiguration = .ephemeral
+            sessionConfiguration.httpShouldSetCookies = true
+            sessionConfiguration.httpCookieAcceptPolicy = .always
+        case .none:
+            sessionConfiguration = .ephemeral
+            sessionConfiguration.httpCookieStorage = nil
+            sessionConfiguration.httpShouldSetCookies = false
+            sessionConfiguration.httpCookieAcceptPolicy = .never
+        }
         sessionConfiguration.urlCache = URLCache.shared
         sessionConfiguration.requestCachePolicy = .useProtocolCachePolicy
         sessionConfiguration.timeoutIntervalForRequest = 30
@@ -91,21 +148,36 @@ public actor RedditClient {
         return sessionConfiguration
     }
 
-    // MARK: - Pacing
+    // MARK: - Schedule
 
+    /// Waits for this request's place in the schedule. The place is reserved before waiting,
+    /// so calls that arrive while others wait queue up behind them instead of joining them.
     private func waitForTurn() async throws {
-        var wait: TimeInterval = 0
+        let wait = reserveTurn()
+        do {
+            if wait > 0 {
+                try await sleep(wait)
+            }
+            try Task.checkCancellation()
+        } catch {
+            tokens += 1
+            throw error
+        }
+    }
+
+    private func reserveTurn() -> TimeInterval {
         let current = now()
-        if let last = lastRequestStart {
-            wait = max(wait, configuration.minimumRequestInterval - current.timeIntervalSince(last))
+        let rate = 1 / max(configuration.minimumRequestInterval, 0.001)
+        if let last = lastRefill {
+            tokens = min(Double(max(1, configuration.burstSize)), tokens + current.timeIntervalSince(last) * rate)
         }
-        if let rateLimit = rateLimit, rateLimit.remaining < 1, let resetAt = rateLimit.resetsAt {
-            wait = max(wait, resetAt.timeIntervalSince(current))
+        lastRefill = current
+        var wait: TimeInterval = tokens >= 1 ? 0 : (1 - tokens) / rate
+        tokens -= 1
+        if let pausedUntil = pausedUntil {
+            wait = max(wait, min(pausedUntil.timeIntervalSince(current), configuration.maximumWait))
         }
-        if wait > 0 {
-            try await sleep(min(wait, configuration.maximumWait))
-        }
-        lastRequestStart = now()
+        return wait
     }
 
     private func backoff(attempt: Int, retryAfter: TimeInterval?) -> TimeInterval {
@@ -119,22 +191,37 @@ public actor RedditClient {
             return
         }
         rateLimit = status
+        if status.remaining < 1, let resetsAt = status.resetsAt {
+            pausedUntil = resetsAt
+        } else {
+            pausedUntil = nil
+        }
     }
 
     // MARK: - Transport
 
     private func send(_ request: URLRequest) async throws -> (Data, URLResponse) {
-        try await withCheckedThrowingContinuation { continuation in
-            let task = session.dataTask(with: request) { data, response, error in
-                if let error = error {
-                    continuation.resume(throwing: RedditClientError.transport(error.localizedDescription))
-                } else if let response = response {
-                    continuation.resume(returning: (data ?? Data(), response))
-                } else {
-                    continuation.resume(throwing: RedditClientError.invalidResponse)
+        let session = self.session
+        let handle = CancellableTask()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let task = session.dataTask(with: request) { data, response, error in
+                    if let error = error {
+                        if (error as? URLError)?.code == .cancelled {
+                            continuation.resume(throwing: CancellationError())
+                        } else {
+                            continuation.resume(throwing: RedditClientError.transport(error.localizedDescription))
+                        }
+                    } else if let response = response {
+                        continuation.resume(returning: (data ?? Data(), response))
+                    } else {
+                        continuation.resume(throwing: RedditClientError.invalidResponse)
+                    }
                 }
+                handle.start(task)
             }
-            task.resume()
+        } onCancel: {
+            handle.cancel()
         }
     }
 
@@ -202,32 +289,105 @@ public actor RedditClient {
     }
 }
 
+/// Lets a cancellation that arrives before the data task exists still stop it.
+private final class CancellableTask: @unchecked Sendable {
+    private let lock = NSLock()
+    private var task: URLSessionDataTask?
+    private var cancelled = false
+
+    func start(_ task: URLSessionDataTask) {
+        lock.lock()
+        self.task = task
+        let cancelled = self.cancelled
+        lock.unlock()
+        if cancelled {
+            task.cancel()
+        } else {
+            task.resume()
+        }
+    }
+
+    func cancel() {
+        lock.lock()
+        cancelled = true
+        let task = self.task
+        lock.unlock()
+        task?.cancel()
+    }
+}
+
+// MARK: - Cookie policy
+
+/// What happens to the cookies Reddit gives logged-out visitors. Keeping them looks most like
+/// an ordinary browser, but lets Reddit recognise the same visitor from one day to the next.
+public enum CookiePolicy: String, CaseIterable, Codable, Sendable {
+    /// Kept between launches, like a browser.
+    case persistent
+    /// Kept until the app quits.
+    case session
+    /// Never accepted or sent.
+    case none
+
+    /// The UserDefaults key the chosen policy is stored under. The app's settings screen can
+    /// bind to it directly.
+    public static let defaultsKey = "RedditClient.cookiePolicy"
+    public static let defaultPolicy: CookiePolicy = .session
+
+    /// The policy saved in UserDefaults, or `defaultPolicy` if none was chosen.
+    public static func stored(in defaults: UserDefaults = .standard) -> CookiePolicy {
+        defaults.string(forKey: defaultsKey).flatMap(CookiePolicy.init(rawValue:)) ?? defaultPolicy
+    }
+
+    public func store(in defaults: UserDefaults = .standard) {
+        defaults.set(rawValue, forKey: Self.defaultsKey)
+    }
+
+    public var title: String {
+        switch self {
+        case .persistent: return "Keep between launches"
+        case .session: return "Keep until the app quits"
+        case .none: return "Don't keep"
+        }
+    }
+}
+
+// MARK: - Configuration
+
 extension RedditClient {
     public struct Configuration: Sendable {
         public var baseURL: URL
-        /// The User-Agent sent with every request. Defaults to Safari on macOS, which matches the
-        /// networking stack these requests really go out through.
+        /// The User-Agent sent with every request. Defaults to the Safari that ships with the
+        /// installed macOS, which matches the networking stack these requests really go out through.
         public var userAgent: String
         public var acceptLanguage: String
-        /// The shortest gap between two requests, in seconds: about the pace of someone reading.
+        /// The steady pace once the burst is used up: the shortest gap between requests, in seconds.
         public var minimumRequestInterval: TimeInterval
+        /// How many requests may go out back to back before the steady pace applies, as when a
+        /// browser opens a page and loads several things at once.
+        public var burstSize: Int
         /// How many times a rate-limited or failed (5xx) request is tried again.
         public var maxRetries: Int
-        /// The longest the client waits in one go before a request, in seconds.
+        /// The longest the client waits in one go for a rate limit or back-off, in seconds.
         public var maximumWait: TimeInterval
+        /// The cookie policy the client starts with.
+        public var cookiePolicy: CookiePolicy
 
         public init(baseURL: URL = URL(string: "https://www.reddit.com")!,
-                    userAgent: String = Configuration.safariUserAgent,
+                    userAgent: String = Configuration.currentSafariUserAgent,
                     acceptLanguage: String = Configuration.preferredLanguages(),
                     minimumRequestInterval: TimeInterval = 1.0,
+                    burstSize: Int = 4,
                     maxRetries: Int = 2,
-                    maximumWait: TimeInterval = 30) {
+                    maximumWait: TimeInterval = 30,
+                    cookiePolicy: CookiePolicy = CookiePolicy.stored()) {
             self.baseURL = baseURL
             self.userAgent = userAgent
             self.acceptLanguage = acceptLanguage
             self.minimumRequestInterval = minimumRequestInterval
+            self.burstSize = burstSize
             self.maxRetries = maxRetries
             self.maximumWait = maximumWait
+            self.cookiePolicy = cookiePolicy
         }
 
         public var headers: [String: String] {
@@ -238,8 +398,24 @@ extension RedditClient {
             ]
         }
 
-        public static let safariUserAgent =
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15"
+        /// Safari's User-Agent for the system the app runs on.
+        public static var currentSafariUserAgent: String {
+            #if os(macOS)
+            return safariUserAgent(macOSVersion: ProcessInfo.processInfo.operatingSystemVersion)
+            #else
+            return safariUserAgent(macOSVersion: OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0))
+            #endif
+        }
+
+        /// Safari's User-Agent on a given macOS. Safari always reports "Intel Mac OS X 10_15_7",
+        /// even on Apple silicon; only its own version changes. Safari 14 to 18 came with
+        /// macOS 11 to 15, and from macOS 26 the two share a version number.
+        public static func safariUserAgent(macOSVersion version: OperatingSystemVersion) -> String {
+            let major = version.majorVersion
+            let safariMajor = major >= 26 ? major : major + 3
+            return "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+                + "Version/\(safariMajor).\(version.minorVersion) Safari/605.1.15"
+        }
 
         /// The user's languages in Accept-Language form, for example `en-GB, en;q=0.9`.
         public static func preferredLanguages(_ languages: [String] = Locale.preferredLanguages) -> String {
@@ -268,5 +444,23 @@ public struct RateLimitStatus: Equatable, Sendable {
         self.resetsAt = headers.value(forHTTPHeaderField: "x-ratelimit-reset")
             .flatMap(Double.init)
             .map { receivedAt.addingTimeInterval($0) }
+    }
+}
+
+// MARK: - Links
+
+/// Builds links to pages on reddit.com from paths in Reddit's data, such as permalinks. The
+/// host is always www.reddit.com, whatever the path contains.
+public enum RedditWebLink {
+    public static func url(forPath path: String) -> URL? {
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = "www.reddit.com"
+        var decoded = path.removingPercentEncoding ?? path
+        if let query = decoded.firstIndex(where: { $0 == "?" || $0 == "#" }) {
+            decoded = String(decoded[..<query])
+        }
+        components.path = decoded.hasPrefix("/") ? decoded : "/" + decoded
+        return components.url
     }
 }

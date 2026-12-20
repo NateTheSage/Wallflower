@@ -96,7 +96,7 @@ public struct Library: Codable, Hashable, Sendable {
     }
 
     static func groupName(_ name: String) -> String {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Sanitize.nameLimit))
         return trimmed.isEmpty ? "Untitled group" : trimmed
     }
 
@@ -120,6 +120,7 @@ public struct Library: Codable, Hashable, Sendable {
     /// Saves `post`. If it is already saved, its details are refreshed from `post` (keeping
     /// anything `post` leaves blank) and it keeps its place and save date.
     public mutating func save(_ post: SavedPost) {
+        guard post.isValid else { return }
         if let index = savedPosts.firstIndex(where: { $0.id == post.id }) {
             var updated = post.filled(from: savedPosts[index])
             updated.savedAt = savedPosts[index].savedAt
@@ -131,6 +132,7 @@ public struct Library: Codable, Hashable, Sendable {
 
     /// Saves `comment`, refreshing it the same way as `save(_:)` for posts.
     public mutating func save(_ comment: SavedComment) {
+        guard comment.isValid else { return }
         if let index = savedComments.firstIndex(where: { $0.id == comment.id }) {
             var updated = comment.filled(from: savedComments[index])
             updated.savedAt = savedComments[index].savedAt
@@ -165,7 +167,7 @@ public struct Library: Codable, Hashable, Sendable {
     /// Records a visit, moving the post to the top if it was already there. Does nothing while
     /// history is paused.
     public mutating func recordVisit(_ entry: HistoryEntry) {
-        guard historyEnabled else { return }
+        guard historyEnabled, entry.isValid else { return }
         var entry = entry
         if let index = history.firstIndex(where: { $0.id == entry.id }) {
             let earlier = history.remove(at: index)
@@ -205,7 +207,7 @@ public struct Library: Codable, Hashable, Sendable {
                 if subscriptions[index].iconURL == nil {
                     subscriptions[index].iconURL = subreddit.iconURL
                 }
-            } else if SubredditName.isValid(subreddit.name) {
+            } else if subreddit.isValid {
                 subscriptions.append(subreddit)
                 summary.subscriptions += 1
             }
@@ -224,7 +226,7 @@ public struct Library: Codable, Hashable, Sendable {
             }
         }
 
-        for post in other.savedPosts {
+        for post in other.savedPosts where post.isValid {
             if let index = savedPosts.firstIndex(where: { $0.id == post.id }) {
                 savedPosts[index] = savedPosts[index].filled(from: post)
             } else {
@@ -232,7 +234,7 @@ public struct Library: Codable, Hashable, Sendable {
                 summary.savedPosts += 1
             }
         }
-        for comment in other.savedComments {
+        for comment in other.savedComments where comment.isValid {
             if let index = savedComments.firstIndex(where: { $0.id == comment.id }) {
                 savedComments[index] = savedComments[index].filled(from: comment)
             } else {
@@ -241,7 +243,7 @@ public struct Library: Codable, Hashable, Sendable {
             }
         }
 
-        for entry in other.history {
+        for entry in other.history where entry.isValid {
             if let index = history.firstIndex(where: { $0.id == entry.id }) {
                 if entry.visitedAt > history[index].visitedAt {
                     let merged = history.remove(at: index).filled(from: entry)
@@ -325,14 +327,26 @@ extension Library {
     /// Any field may be missing, so files from earlier versions, or edited by hand, still open.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        subscriptions = try container.decodeIfPresent([LibrarySubreddit].self, forKey: .subscriptions) ?? []
-        groups = try container.decodeIfPresent([SubredditGroup].self, forKey: .groups) ?? []
-        savedPosts = try container.decodeIfPresent([SavedPost].self, forKey: .savedPosts) ?? []
-        savedComments = try container.decodeIfPresent([SavedComment].self, forKey: .savedComments) ?? []
-        history = try container.decodeIfPresent([HistoryEntry].self, forKey: .history) ?? []
+        // Items that fail their checks, and repeats, are dropped rather than failing the file.
+        subscriptions = Self.unique(try container.decodeIfPresent([LibrarySubreddit].self, forKey: .subscriptions) ?? [],
+                                    valid: \.isValid)
+        groups = Self.unique(try container.decodeIfPresent([SubredditGroup].self, forKey: .groups) ?? [], valid: { _ in true })
+        savedPosts = Self.unique(try container.decodeIfPresent([SavedPost].self, forKey: .savedPosts) ?? [], valid: \.isValid)
+            .sorted { $0.savedAt > $1.savedAt }
+        savedComments = Self.unique(try container.decodeIfPresent([SavedComment].self, forKey: .savedComments) ?? [],
+                                    valid: \.isValid)
+            .sorted { $0.savedAt > $1.savedAt }
+        history = Self.unique(try container.decodeIfPresent([HistoryEntry].self, forKey: .history) ?? [], valid: \.isValid)
+            .sorted { $0.visitedAt > $1.visitedAt }
         historyEnabled = try container.decodeIfPresent(Bool.self, forKey: .historyEnabled) ?? true
-        historyLimit = try container.decodeIfPresent(Int.self, forKey: .historyLimit) ?? 5_000
+        historyLimit = min(max(try container.decodeIfPresent(Int.self, forKey: .historyLimit) ?? 5_000, 0), 100_000)
         sortSubscriptions()
         trimHistory()
+    }
+
+    /// `items` without invalid ones and without repeated ids, first one kept.
+    private static func unique<Item: Identifiable>(_ items: [Item], valid: (Item) -> Bool) -> [Item] where Item.ID: Hashable {
+        var seen = Set<Item.ID>()
+        return items.filter { valid($0) && seen.insert($0.id).inserted }
     }
 }

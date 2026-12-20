@@ -1,4 +1,5 @@
 import Foundation
+import RedditClient
 
 public struct Subreddit: Codable, Identifiable {
     public let id: String
@@ -16,7 +17,7 @@ public struct Subreddit: Codable, Identifiable {
     public let createdUtc: Date
     public let url: String
     public var redditURL: URL {
-        URL(string: "https://reddit.com\(url)")!
+        RedditWebLink.url(forPath: url) ?? URL(string: "https://www.reddit.com")!
     }
     public var userIsSubscriber: Bool?
 }

@@ -15,6 +15,9 @@ public actor LibraryStore {
     public enum OpenNote: Equatable, Sendable {
         /// The file couldn't be read. It was renamed to `movedTo` and an empty library started.
         case unreadableFileMovedAside(movedTo: URL)
+        /// The file couldn't be read or renamed, so it was left as it is and the library is
+        /// read-only until it is moved or fixed.
+        case unreadableFileKept(at: URL)
         /// The file was written by a newer version of the app, so the library is read-only.
         case newerVersion(Int)
         /// There was no library yet, so the original RedditOS favorites were brought in.
@@ -107,7 +110,7 @@ public actor LibraryStore {
 
     private func write(_ library: Library) throws {
         try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try LibraryTransfer.encode(library, savedAt: now()).write(to: fileURL, options: .atomic)
+        try LibraryTransfer.encode(library, savedAt: now(), readable: false).write(to: fileURL, options: .atomic)
     }
 
     private static func open(fileURL: URL, legacyFavoritesURL: URL?, now: Date)
@@ -126,7 +129,7 @@ public actor LibraryStore {
                     return (Library(), .unreadableFileMovedAside(movedTo: aside), false)
                 } catch {
                     // If it can't be moved, don't risk overwriting it.
-                    return (Library(), nil, true)
+                    return (Library(), .unreadableFileKept(at: fileURL), true)
                 }
             }
         }
@@ -137,7 +140,7 @@ public actor LibraryStore {
            imported.1 == .legacyFavorites {
             var library = Library()
             _ = library.merge(imported.0)
-            if let encoded = try? LibraryTransfer.encode(library, savedAt: now) {
+            if let encoded = try? LibraryTransfer.encode(library, savedAt: now, readable: false) {
                 try? fileManager.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try? encoded.write(to: fileURL, options: .atomic)
             }

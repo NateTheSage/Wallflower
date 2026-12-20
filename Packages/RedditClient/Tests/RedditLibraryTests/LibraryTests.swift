@@ -60,8 +60,8 @@ final class LibraryTests: XCTestCase {
     func testSetIcon() {
         var library = Library()
         library.subscribe(to: "swift", at: t0)
-        library.setIcon(URL(string: "https://example.com/icon.png"), for: "r/Swift")
-        XCTAssertEqual(library.subscriptions.first?.iconURL?.absoluteString, "https://example.com/icon.png")
+        library.setIcon(URL(string: "https://styles.redditmedia.com/icon.png"), for: "r/Swift")
+        XCTAssertEqual(library.subscriptions.first?.iconURL?.absoluteString, "https://styles.redditmedia.com/icon.png")
     }
 
     // MARK: Groups
@@ -164,7 +164,7 @@ final class LibraryTests: XCTestCase {
         mine.recordVisit(HistoryEntry(id: "h", visitedAt: at(10)))
 
         var theirs = Library()
-        theirs.subscribe(to: "SWIFT", iconURL: URL(string: "https://example.com/s.png"), at: at(100))
+        theirs.subscribe(to: "SWIFT", iconURL: URL(string: "https://b.thumbs.redditmedia.com/s.png"), at: at(100))
         theirs.subscribe(to: "rust", at: at(100))
         theirs.save(SavedPost(id: "a", title: "Theirs", author: "op", savedAt: at(100)))
         theirs.save(SavedPost(id: "b", savedAt: at(3)))
@@ -212,7 +212,7 @@ final class LibraryTests: XCTestCase {
 final class LibraryTransferTests: XCTestCase {
     private func sampleLibrary() -> Library {
         var library = Library()
-        library.subscribe(to: "swift", iconURL: URL(string: "https://example.com/i.png"), at: t0)
+        library.subscribe(to: "swift", iconURL: URL(string: "https://styles.redditmedia.com/i.png"), at: t0)
         library.createGroup(named: "Code", subreddits: ["swift", "rust"])
         library.save(SavedPost(id: "a", subreddit: "swift", title: "Hello", savedAt: t0))
         library.save(SavedComment(id: "c", body: "Hi", savedAt: t0))
@@ -251,11 +251,11 @@ final class LibraryTransferTests: XCTestCase {
     }
 
     func testImportsOriginalRedditOSFavorites() throws {
-        let data = Data(##"{"favorites":[{"name":"Games","subscriberCount":1,"activeUserCount":1,"iconImg":"https://example.com/g.png","keyColor":"#545452"},{"name":"swift","subscriberCount":1,"activeUserCount":1,"iconImg":""}],"recentlyVisited":[]}"##.utf8)
+        let data = Data(##"{"favorites":[{"name":"Games","subscriberCount":1,"activeUserCount":1,"iconImg":"https://a.thumbs.redditmedia.com/g.png","keyColor":"#545452"},{"name":"swift","subscriberCount":1,"activeUserCount":1,"iconImg":""}],"recentlyVisited":[]}"##.utf8)
         let (library, format) = try LibraryTransfer.importLibrary(from: data, now: t0)
         XCTAssertEqual(format, .legacyFavorites)
         XCTAssertEqual(library.subscriptions.map(\.name), ["Games", "swift"])
-        XCTAssertEqual(library.subscriptions[0].iconURL?.absoluteString, "https://example.com/g.png")
+        XCTAssertEqual(library.subscriptions[0].iconURL?.absoluteString, "https://a.thumbs.redditmedia.com/g.png")
         XCTAssertNil(library.subscriptions[1].iconURL, "an empty icon is no icon")
     }
 
@@ -444,3 +444,104 @@ final class FeedPlanTests: XCTestCase {
         XCTAssertEqual(merged.map(\.id), ["a1", "b1", "a2", "a3"])
     }
 }
+
+final class LibrarySafetyTests: XCTestCase {
+    func testHostileImportFileIsCleanedUp() throws {
+        let hostile = ##"""
+        {"format":"redditos-library","version":1,"savedAt":"2026-01-01T00:00:00Z","library":{
+          "subscriptions":[
+            {"name":"swift","addedAt":"2026-01-01T00:00:00Z","iconURL":"http://192.168.1.1/router.png"},
+            {"name":"../../api","addedAt":"2026-01-01T00:00:00Z"},
+            {"name":"rust","addedAt":"2026-01-01T00:00:00Z","iconURL":"https://tracker.example/pixel.gif"},
+            {"name":"apple","addedAt":"2026-01-01T00:00:00Z","iconURL":"https://styles.redditmedia.com/a.png"}
+          ],
+          "groups":[{"id":"9E5B8B5C-6B6C-4A47-9F38-1D0A8E8F0C11","name":"","subreddits":["swift","bad name!"]}],
+          "savedPosts":[
+            {"id":"t3_abc","permalink":"@evil.example/phish","url":"javascript:alert(1)","thumbnail":"file:///etc/passwd","savedAt":"2026-01-01T00:00:00Z"},
+            {"id":"t3_../../x","permalink":"/r/swift/comments/x/","savedAt":"2026-01-01T00:00:00Z"},
+            {"id":"t3_def","permalink":"/r/swift/comments/def/title/","url":"https://example.org/article","thumbnail":"https://b.thumbs.redditmedia.com/t.jpg","savedAt":"2026-01-02T00:00:00Z"},
+            {"id":"t3_def","title":"repeat","savedAt":"2026-01-03T00:00:00Z"}
+          ],
+          "savedComments":[{"id":"t1_ok1","permalink":"//evil.example/x","savedAt":"2026-01-01T00:00:00Z"}],
+          "history":[{"id":"t3_zz9","permalink":"/r/swift/../../evil","visitedAt":"2026-01-01T00:00:00Z"}],
+          "historyLimit": -5
+        }}
+        """##
+        let (library, format) = try LibraryTransfer.importLibrary(from: Data(hostile.utf8), now: t0)
+        XCTAssertEqual(format, .libraryExport)
+
+        XCTAssertEqual(library.subscriptions.map(\.name), ["apple", "rust", "swift"], "invalid names dropped")
+        XCTAssertEqual(library.subscriptions.compactMap(\.iconURL).map(\.host), ["styles.redditmedia.com"],
+                       "only Reddit-hosted https icons kept")
+
+        XCTAssertEqual(library.groups.first?.name, "Untitled group")
+        XCTAssertEqual(library.groups.first?.subreddits, ["swift"])
+
+        XCTAssertEqual(library.savedPosts.map(\.id), ["t3_def", "t3_abc"], "bad ids and repeats dropped")
+        let bad = try XCTUnwrap(library.savedPosts.first { $0.id == "t3_abc" })
+        XCTAssertNil(bad.permalink)
+        XCTAssertNil(bad.url, "only http and https links")
+        XCTAssertNil(bad.thumbnail)
+        XCTAssertNil(bad.redditURL)
+        let good = try XCTUnwrap(library.savedPosts.first { $0.id == "t3_def" })
+        XCTAssertEqual(good.url, "https://example.org/article", "ordinary link posts keep their link")
+        XCTAssertEqual(good.redditURL?.absoluteString, "https://www.reddit.com/r/swift/comments/def/title/")
+        XCTAssertEqual(good.thumbnail, "https://b.thumbs.redditmedia.com/t.jpg")
+
+        XCTAssertNil(library.savedComments.first?.permalink)
+        XCTAssertNil(library.history.first?.permalink, "paths with .. are refused")
+        XCTAssertEqual(library.historyLimit, 0)
+    }
+
+    func testPermalinkRules() {
+        XCTAssertEqual(Sanitize.permalink("/r/swift/comments/abc/a_title/"), "/r/swift/comments/abc/a_title/")
+        XCTAssertEqual(Sanitize.permalink("r/swift/comments/abc/"), "/r/swift/comments/abc/")
+        XCTAssertEqual(Sanitize.permalink("/user/someone/comments/abc/"), "/user/someone/comments/abc/")
+        for hostile in ["@evil.example/phish", ".evil.example", "//evil.example/r/x", "/r/x/../../api",
+                        "/r/x?next=https://evil.example", "/r/x%2F..%2F..", "/wiki/page", "/r/x\\evil"] {
+            XCTAssertNil(Sanitize.permalink(hostile), hostile)
+        }
+    }
+
+    func testImagesMustBeRedditHostedHTTPS() {
+        XCTAssertNotNil(Sanitize.image("https://i.redd.it/abc.jpg"))
+        XCTAssertNotNil(Sanitize.image("https://preview.redd.it/abc.jpg?width=640"))
+        XCTAssertNotNil(Sanitize.image("https://styles.redditmedia.com/x.png"))
+        for hostile in ["http://i.redd.it/abc.jpg", "https://i.redd.it.evil.example/a.png", "https://evilredd.it/a.png",
+                        "https://user@i.redd.it/a.png", "https://192.168.1.1/a.png", "file:///etc/passwd", "self", "default"] {
+            XCTAssertNil(Sanitize.image(hostile), hostile)
+        }
+    }
+
+    func testAppCodeCanNotSaveInvalidItems() {
+        var library = Library()
+        library.save(SavedPost(id: "not an id", savedAt: t0))
+        library.save(SavedComment(id: "", savedAt: t0))
+        library.recordVisit(HistoryEntry(id: "x/../y", visitedAt: t0))
+        XCTAssertTrue(library.savedPosts.isEmpty)
+        XCTAssertTrue(library.savedComments.isEmpty)
+        XCTAssertTrue(library.history.isEmpty)
+
+        library.subscribe(to: "swift", at: t0)
+        library.setIcon(URL(string: "https://tracker.example/pixel.gif"), for: "swift")
+        XCTAssertNil(library.subscriptions.first?.iconURL)
+    }
+
+    func testRedditCSVWithBadRowsKeepsTheGoodOnes() throws {
+        let csv = "id,permalink\nabc,/r/swift/comments/abc/t/\n<script>,/r/x/comments/y/\ndef,@evil.example/x\n"
+        let (library, _) = try LibraryTransfer.importLibrary(from: Data(csv.utf8), now: t0)
+        XCTAssertEqual(library.savedPosts.map(\.id), ["t3_abc", "t3_def"])
+        XCTAssertNil(library.savedPosts[1].permalink)
+    }
+
+    func testStorageFileIsCompactAndExportIsReadable() throws {
+        var library = Library()
+        library.subscribe(to: "swift", at: t0)
+        let compact = String(decoding: try LibraryTransfer.encode(library, savedAt: t0, readable: false), as: UTF8.self)
+        let readable = String(decoding: try LibraryTransfer.encode(library, savedAt: t0), as: UTF8.self)
+        XCTAssertFalse(compact.contains("\n"))
+        XCTAssertTrue(readable.contains("\n"))
+        XCTAssertEqual(try LibraryTransfer.decodeDocument(Data(compact.utf8)), library)
+    }
+}
+

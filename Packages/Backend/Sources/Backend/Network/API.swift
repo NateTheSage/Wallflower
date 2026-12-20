@@ -36,11 +36,17 @@ public class API {
         let decoder = self.decoder
         let path = endpoint.path()
         let query = params ?? [:]
-        return Deferred {
-            Future<Data, NetworkError> { promise in
-                Task {
+        // The request starts when someone subscribes. If they cancel (usually because the
+        // screen that asked has gone), the request gives up its place in the client's schedule
+        // and, if it is already under way, is stopped.
+        return Deferred { () -> AnyPublisher<Data, NetworkError> in
+            let running = RunningTask()
+            return Future<Data, NetworkError> { promise in
+                running.start {
                     do {
                         promise(.success(try await client.get(path: path, query: query, json: isJSONEndpoint)))
+                    } catch is CancellationError {
+                        // Nobody is listening any more.
                     } catch let error as RedditClientError {
                         promise(.failure(.client(error)))
                     } catch {
@@ -48,6 +54,8 @@ public class API {
                     }
                 }
             }
+            .handleEvents(receiveCancel: { running.cancel() })
+            .eraseToAnyPublisher()
         }
         .decode(type: T.self, decoder: decoder)
         .mapError { error in
@@ -69,5 +77,28 @@ public class API {
                      params: [String: String]? = nil) -> AnyPublisher<NetworkResponse, Never> {
         Just(NetworkResponse(error: RedditError.processNetworkError(error: .readOnly)))
             .eraseToAnyPublisher()
+    }
+}
+
+/// Holds the task behind one request so a cancelled subscription can cancel it, even if the
+/// cancellation arrives before the task has started.
+private final class RunningTask {
+    private let lock = NSLock()
+    private var task: Task<Void, Never>?
+    private var cancelled = false
+
+    func start(_ operation: @escaping () async -> Void) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !cancelled else { return }
+        task = Task { await operation() }
+    }
+
+    func cancel() {
+        lock.lock()
+        cancelled = true
+        let task = self.task
+        lock.unlock()
+        task?.cancel()
     }
 }
