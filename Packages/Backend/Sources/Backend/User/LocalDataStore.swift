@@ -1,14 +1,16 @@
 import Foundation
-import SwiftUI
+import Combine
 
+/// Small things kept between launches that aren't part of the library: the recently visited
+/// subreddits.
+///
+/// The original RedditOS kept favorites here too. Favorites are now subscriptions in the
+/// library, which brings them in on first launch; they are still read and written back
+/// unchanged so the file stays readable by `LibraryStore`'s import.
 public class LocalDataStore: ObservableObject, PersistentDataStore {
     public static let shared = LocalDataStore()
     
-    @Published public private(set) var favorites: [SubredditSmall] = [] {
-        didSet {
-            saveData()
-        }
-    }
+    private var legacyFavorites: [SubredditSmall] = []
     
     @Published public private(set) var recentlyVisited: [SubredditSmall] = [] {
         didSet {
@@ -26,42 +28,29 @@ public class LocalDataStore: ObservableObject, PersistentDataStore {
     
     public init() {
         let data = restorePersistedData()
-        var favorites = data?.favorites ?? []
-        favorites.sort{ $0.name.lowercased() < $1.name.lowercased() }
-        self.favorites = favorites
+        self.legacyFavorites = data?.favorites ?? []
         self.recentlyVisited = data?.recentlyVisited ?? []
     }
     
-    // MARK: - Favorites management
-    public func add(favorite: SubredditSmall) {
-        if !favorites.contains(favorite) {
-            favorites.append(favorite)
-        }
-    }
-    
     public func add(recent: SubredditSmall) {
-        guard !recentlyVisited.contains(recent) else {
-            return
-        }
         var edit = recentlyVisited
+        edit.removeAll(where: { $0.name.lowercased() == recent.name.lowercased() })
         edit.insert(recent, at: 0)
         if edit.count > 5 {
-            edit.removeLast()
+            edit.removeLast(edit.count - 5)
         }
+        guard edit != recentlyVisited else { return }
         recentlyVisited = edit
     }
     
-    public func remove(favorite: SubredditSmall) {
-        favorites.removeAll(where: { $0 == favorite })
-    }
-    
-    public func remove(favoriteNamed: String) {
-        favorites.removeAll(where: { $0.name == favoriteNamed })
+    /// Forgets the recently visited subreddits.
+    public func clearRecentlyVisited() {
+        recentlyVisited = []
     }
     
     // MARK: - Private
     
     private func saveData() {
-        persistData(data: SavedData(favorites: favorites, recentlyVisited: recentlyVisited))
+        persistData(data: SavedData(favorites: legacyFavorites, recentlyVisited: recentlyVisited))
     }
 }

@@ -14,14 +14,12 @@ let package = Package(
             targets: ["Backend"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/kishikawakatsumi/KeychainAccess", from: "4.2.0"),
         .package(path: "../RedditClient"),
     ],
     targets: [
         .target(
             name: "Backend",
-            dependencies: ["KeychainAccess",
-                           .product(name: "RedditClient", package: "RedditClient"),
+            dependencies: [.product(name: "RedditClient", package: "RedditClient"),
                            .product(name: "RedditLibrary", package: "RedditClient")],
             resources: [.process("Resources")]),
         .testTarget(

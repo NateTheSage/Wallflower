@@ -9,32 +9,40 @@ import SwiftUI
 import Backend
 
 struct PopoverSearchSubredditView: View {
-    @EnvironmentObject private var userData: LocalDataStore
+    @ObservedObject private var library = LocalLibrary.shared
     @StateObject private var viewModel = QuickSearchState()
     
     var body: some View {
         List {
-            TextField("Search", text: $viewModel.searchText)
+            TextField("Search subreddits", text: $viewModel.searchText)
                 .textFieldStyle(RoundedBorderTextFieldStyle())
                 .padding(.vertical, 8)
             if viewModel.isLoading {
                 LoadingRow(text: nil)
             } else if let results = viewModel.results {
+                if results.isEmpty {
+                    Text(viewModel.errorMessage ?? "No subreddits match “\(viewModel.searchText)”.")
+                        .foregroundColor(.secondary)
+                }
                 ForEach(results) { result in
-                    PopoverSearchSubredditRow(subreddit: result).onTapGesture {
-                        userData.add(favorite: result)
+                    HStack {
+                        PopoverSearchSubredditRow(subreddit: result)
+                        Button {
+                            library.toggleSubscription(to: result.name, iconURL: result.iconImg)
+                        } label: {
+                            Image(systemName: library.isSubscribed(to: result.name) ? "checkmark.circle.fill" : "plus.circle")
+                                .imageScale(.large)
+                        }
+                        .buttonStyle(BorderlessButtonStyle())
+                        .help(library.isSubscribed(to: result.name) ? "Unsubscribe" : "Subscribe")
                     }
                 }
+            } else {
+                Text("Type a name or topic, then click + to subscribe.")
+                    .foregroundColor(.secondary)
             }
         }
-        .navigationTitle("Search")
-        .toolbar {
-            ToolbarItem(placement: .navigation) {
-                Button(action: {}) {
-                    Image(systemName: "xmark.circle")
-                }
-            }
-        }
+        .navigationTitle("Subscribe")
     }
 }
 

@@ -62,6 +62,9 @@ public enum RedditFullname {
     public static func post(_ id: String) -> String { prefixed(id, kind: "t3_") }
     public static func comment(_ id: String) -> String { prefixed(id, kind: "t1_") }
 
+    /// `id` as a post fullname, or nil if it isn't a plain Reddit id. Safe to put in a path.
+    public static func validPost(_ id: String) -> String? { Sanitize.fullname(id, kind: "t3_") }
+
     private static func prefixed(_ id: String, kind: String) -> String {
         let trimmed = id.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.lowercased().hasPrefix(kind) {

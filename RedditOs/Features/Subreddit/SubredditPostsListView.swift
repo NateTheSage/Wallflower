@@ -56,6 +56,10 @@ struct SubredditPostsListView: View, Equatable {
         return viewModel.listings
     }
     
+    private var isShowingSearch: Bool {
+        !viewModel.searchText.isEmpty && viewModel.searchResults != nil
+    }
+    
     private var placeholderIcon: some View {
         Image(systemName: "globe")
             .resizable()
@@ -77,7 +81,10 @@ struct SubredditPostsListView: View, Equatable {
             }
         },
         posts: posts,
-        displayMode: .constant(displayMode)) {
+        displayMode: .constant(displayMode),
+        errorMessage: isShowingSearch ? viewModel.searchErrorMessage : viewModel.errorMessage,
+        hasMore: isShowingSearch ? viewModel.hasMoreSearchResults : viewModel.hasMoreListings,
+        emptyMessage: isShowingSearch ? "No posts match “\(viewModel.searchText)”." : "No posts here.") {
             if !viewModel.searchText.isEmpty && viewModel.searchResults != nil {
                 viewModel.fetchSearch(text: viewModel.searchText, after: viewModel.searchResults?.last?.id)
             } else {

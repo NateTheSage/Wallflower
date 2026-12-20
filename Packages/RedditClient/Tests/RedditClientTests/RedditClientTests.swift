@@ -361,6 +361,40 @@ final class RedditClientSettingsTests: XCTestCase {
         XCTAssertFalse(RedditClient.isRedditDomain("reddit.com.evil.example"))
     }
 
+    func testOnlyPlainPathsAreRequested() async throws {
+        for good in ["", "hot", "r/swift/hot", "r/a+b_c/new", "by_id/t3_abc", "comments/abc", "user/some-one/about", "api/trending_subreddits"] {
+            XCTAssertTrue(RedditClient.isSafePath(good), good)
+        }
+        for bad in ["r/../api/v1/me", "r/./x", "r/swift?x=1", "r/swift#top", "r/sw ift", "r/swift%2F..", "r/swïft", "..", "r/a\\b"] {
+            XCTAssertFalse(RedditClient.isSafePath(bad), bad)
+        }
+        let sessionConfiguration = URLSessionConfiguration.ephemeral
+        sessionConfiguration.protocolClasses = [StubURLProtocol.self]
+        let client = RedditClient(configuration: .init(cookiePolicy: .none), session: URLSession(configuration: sessionConfiguration))
+        StubURLProtocol.reset([])
+        do {
+            _ = try await client.get(path: "r/../api/v1/me")
+            XCTFail("expected a refusal")
+        } catch {
+            XCTAssertEqual(error as? RedditClientError, .forbidden(reason: "not a Reddit page address"))
+        }
+        XCTAssertEqual(StubURLProtocol.recordedRequests.count, 0, "nothing was sent")
+    }
+
+    func testOnlyWebLinksOpen() {
+        for raw in ["file:///Applications/Calculator.app", "javascript:alert(1)", "vnc://10.0.0.1",
+                    "x-apple.systempreferences:com.apple.preference", "mailto:a@b.c", "https://"] {
+            XCTAssertNil(LinkSafety.openableURL(URL(string: raw)!), raw)
+        }
+        XCTAssertEqual(LinkSafety.openableURL(URL(string: "https://example.com/a")!)?.absoluteString, "https://example.com/a")
+        XCTAssertEqual(LinkSafety.openableURL(URL(string: "/r/swift")!)?.absoluteString, "https://www.reddit.com/r/swift")
+    }
+
+    func testMarkdownImagesBecomeLinks() {
+        XCTAssertEqual(LinkSafety.markdownWithoutImages("see ![pixel](https://t.example/p.gif) here"),
+                       "see [pixel](https://t.example/p.gif) here")
+    }
+
     func testWebLinksAlwaysStayOnReddit() {
         XCTAssertEqual(RedditWebLink.url(forPath: "/r/swift/comments/abc/title/")?.absoluteString,
                        "https://www.reddit.com/r/swift/comments/abc/title/")

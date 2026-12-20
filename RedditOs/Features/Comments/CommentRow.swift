@@ -86,7 +86,7 @@ struct CommentRow: View {
                             .font(.body)
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
-                        Markdown(Document(body))
+                        Markdown(Document(LinkSafety.markdownWithoutImages(body)))
                             .font(.body)
                             .fixedSize(horizontal: false, vertical: true)
                     }

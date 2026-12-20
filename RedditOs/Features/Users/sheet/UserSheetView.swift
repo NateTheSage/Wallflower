@@ -35,7 +35,17 @@ struct UserSheetView: View {
             .listStyle(SidebarListStyle())
             
             NavigationView {
-                if sidebarSelection.first == 1 {
+                if let message = viewModel.errorMessage {
+                    List {
+                        ErrorRow(message: message) {
+                            if viewModel.user == nil {
+                                viewModel.fetchUser()
+                            } else {
+                                viewModel.fetchOverview()
+                            }
+                        }
+                    }
+                } else if sidebarSelection.first == 1 {
                     UserSheetOverviewView(viewModel: viewModel)
                 } else if sidebarSelection.first == 2 {
                     if let posts = viewModel.submittedPosts {

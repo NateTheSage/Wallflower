@@ -25,6 +25,18 @@ struct PostDetailCommentsSection: View {
         .frame(width: 170)
         .padding(.bottom, 8)
         
+        if viewModel.showingSavedComments {
+            Label("Reddit couldn't be reached, so these are the comments from your saved copy.",
+                  systemImage: "arrow.down.circle")
+                .foregroundColor(.secondary)
+        }
+        if let message = viewModel.commentsError {
+            ErrorRow(message: message, retry: viewModel.fechComments)
+        } else if viewModel.comments?.isEmpty == true {
+            Text("No comments yet.")
+                .foregroundColor(.secondary)
+        }
+        
         RecursiveView(data: viewModel.comments ?? placeholderComments,
                       children: \.repliesComments) { comment in
             CommentRow(comment: comment,

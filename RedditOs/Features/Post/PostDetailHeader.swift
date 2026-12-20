@@ -20,7 +20,8 @@ struct PostDetailHeader: View {
                 .multilineTextAlignment(.leading)
                 .truncationMode(.tail)
                 .fixedSize(horizontal: false, vertical: true)        
-            if let url = listing.thumbnailURL, url.pathExtension != "jpg", url.pathExtension != "png" {
+            if let url = listing.thumbnailURL, RedditClient.isRedditMediaURL(url),
+               url.pathExtension != "jpg", url.pathExtension != "png" {
                 KFImage(url)
                     .frame(width: 80, height: 60)
                     .aspectRatio(contentMode: .fit)

@@ -48,7 +48,8 @@ class UIState: ObservableObject {
         self.sidebarSelection == Constants.searchTag
     }, set: { _ in })
     
-    @Published var sidebarSelection: String? = DefaultChannels.hot.rawValue {
+    /// Starts on Home, the feed of the person's own subscriptions.
+    @Published var sidebarSelection: String? = SidebarView.homeFeedTag {
         didSet {
             if sidebarSelection != Constants.searchTag {
                 searchRoute = nil

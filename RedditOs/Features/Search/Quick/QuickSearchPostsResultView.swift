@@ -18,6 +18,9 @@ struct QuickSearchPostsResultView: View {
                 ForEach(results) { result in
                     SubredditPostRow(post: result, displayMode: .constant(.large))
                 }
+            } else if let message = searchState.errorMessage {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .foregroundColor(.textColor)
             } else {
                 Label("No matching search for \(searchState.searchText)",
                       systemImage: "exclamationmark.triangle")

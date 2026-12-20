@@ -74,7 +74,7 @@ struct SubredditPostRow: View, Equatable {
                                 if (viewModel.post.selftext == nil || viewModel.post.selftext?.isEmpty == true),
                                    displayMode == .large,
                                    let urlString = viewModel.post.url,
-                                   let url = URL(string: urlString) {
+                                   let url = URL(string: urlString).flatMap(LinkSafety.openableURL) {
                                     Link(destination: url) {
                                         Text(url.host ?? url.absoluteString)
                                             .lineLimit(1)

@@ -10,12 +10,28 @@ import RedditClient
 final class FakeReddit: URLProtocol {
     nonisolated(unsafe) static var routes: [String: (status: Int, body: Data)] = [:]
     nonisolated(unsafe) static var requested: [String] = []
+    /// Content types by URL, for answers that shouldn't use the one guessed from the extension.
+    nonisolated(unsafe) static var contentTypes: [String: String] = [:]
+    /// Redirects by URL: answered with a 302 to the given address.
+    nonisolated(unsafe) static var redirects: [String: String] = [:]
     static let lock = NSLock()
 
-    static func reset(_ routes: [String: (Int, Data)]) {
+    static func reset(_ routes: [String: (Int, Data)], contentTypes: [String: String] = [:], redirects: [String: String] = [:]) {
         lock.lock(); defer { lock.unlock() }
         self.routes = routes.mapValues { (status: $0.0, body: $0.1) }
+        self.contentTypes = contentTypes
+        self.redirects = redirects
         requested = []
+    }
+
+    static func guessedType(for url: URL) -> String {
+        switch url.pathExtension.lowercased() {
+        case "jpg", "jpeg": return "image/jpeg"
+        case "png": return "image/png"
+        case "gif": return "image/gif"
+        case "mp4": return "video/mp4"
+        default: return "application/json"
+        }
     }
 
     static var requests: [String] {
@@ -31,9 +47,18 @@ final class FakeReddit: URLProtocol {
         Self.lock.lock()
         Self.requested.append(key)
         let route = Self.routes[key] ?? (status: 404, body: Data())
+        let type = Self.contentTypes[key] ?? Self.guessedType(for: request.url!)
+        let redirect = Self.redirects[key]
         Self.lock.unlock()
+        if let redirect = redirect, let target = URL(string: redirect) {
+            let response = HTTPURLResponse(url: request.url!, statusCode: 302, httpVersion: "HTTP/1.1",
+                                           headerFields: ["Location": redirect])!
+            client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: target), redirectResponse: response)
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
         let response = HTTPURLResponse(url: request.url!, statusCode: route.status, httpVersion: "HTTP/1.1",
-                                       headerFields: ["Content-Type": "application/json"])!
+                                       headerFields: ["Content-Type": type])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: route.body)
         client?.urlProtocolDidFinishLoading(self)
@@ -218,5 +243,109 @@ final class PostDownloaderTests: XCTestCase {
             }
         }
         XCTAssertEqual(FakeReddit.requests, [])
+    }
+
+    // MARK: - Videos, external images and redirects
+
+    private static func page(post: String) -> Data {
+        Data(("[{\"kind\":\"Listing\",\"data\":{\"children\":[{\"kind\":\"t3\",\"data\":" + post
+              + "}]}},{\"kind\":\"Listing\",\"data\":{\"children\":[]}}]").utf8)
+    }
+
+    func testSavesRedditVideoAndItsSound() async throws {
+        let post = #"{"id":"vid","title":"A video","crosspost_parent_list":[{"secure_media":{"reddit_video":{"fallback_url":"https://v.redd.it/xyz/DASH_720.mp4?source=fallback","width":1280,"height":720}}}]}"#
+        FakeReddit.reset([
+            "https://www.reddit.com/comments/vid.json?limit=500&sort=top": (200, Self.page(post: post)),
+            "https://v.redd.it/xyz/DASH_720.mp4?source=fallback": (200, Data("video".utf8)),
+            "https://v.redd.it/xyz/DASH_AUDIO_128.mp4": (403, Data()),
+            "https://v.redd.it/xyz/DASH_AUDIO_64.mp4": (200, Data("audio".utf8)),
+        ])
+        let (downloader, archive) = makeDownloader()
+        _ = try await downloader.download(postID: "vid", savedAt: Date())
+
+        let video = URL(string: "https://v.redd.it/xyz/DASH_720.mp4?source=fallback")!
+        XCTAssertEqual(try Data(contentsOf: XCTUnwrap(archive.localFile(for: video, postID: "vid"))), Data("video".utf8))
+        let audio = PostDownloader.audioCandidates(forVideo: video).compactMap { archive.localFile(for: $0, postID: "vid") }
+        XCTAssertEqual(audio.count, 1)
+        XCTAssertEqual(try Data(contentsOf: audio[0]), Data("audio".utf8))
+        XCTAssertFalse(FakeReddit.requests.contains("https://v.redd.it/xyz/DASH_audio.mp4"), "stops at the first sound file found")
+    }
+
+    func testExternalImagesOnlyWhenAskedAndOnlyRealImages() async throws {
+        let post = #"{"id":"ext","title":"Imgur","url":"https://i.imgur.com/cat.jpg"}"#
+        let routes: [String: (Int, Data)] = [
+            "https://www.reddit.com/comments/ext.json?limit=500&sort=top": (200, Self.page(post: post)),
+            "https://i.imgur.com/cat.jpg": (200, Data("cat".utf8)),
+        ]
+        let image = URL(string: "https://i.imgur.com/cat.jpg")!
+
+        FakeReddit.reset(routes)
+        var (downloader, archive) = makeDownloader()
+        _ = try await downloader.download(postID: "ext", savedAt: Date())
+        XCTAssertFalse(FakeReddit.requests.contains(image.absoluteString), "off by default: other sites aren't contacted")
+        XCTAssertNil(archive.localFile(for: image, postID: "ext"))
+
+        FakeReddit.reset(routes)
+        (downloader, archive) = makeDownloader()
+        _ = try await downloader.download(postID: "ext", savedAt: Date(), includeExternalImages: true)
+        XCTAssertNotNil(archive.localFile(for: image, postID: "ext"))
+
+        FakeReddit.reset(routes, contentTypes: [image.absoluteString: "text/html"])
+        (downloader, archive) = makeDownloader()
+        _ = try await downloader.download(postID: "ext", savedAt: Date(), includeExternalImages: true)
+        XCTAssertNil(archive.localFile(for: image, postID: "ext"), "a page pretending to be an image isn't saved")
+    }
+
+    func testRedirectsAwayFromRedditMediaAreNotFollowed() async throws {
+        #if canImport(FoundationNetworking)
+        throw XCTSkip("Linux Foundation can't send redirects from a URLProtocol; runs on macOS.")
+        #else
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [FakeReddit.self]
+        FakeReddit.reset(["https://tracker.example/a.jpg": (200, Data("tracked".utf8))],
+                         redirects: ["https://i.redd.it/a.jpg": "https://tracker.example/a.jpg"])
+        let client = RedditClient(configuration: .init(cookiePolicy: .none), session: URLSession(configuration: configuration))
+        do {
+            _ = try await client.getMedia(URL(string: "https://i.redd.it/a.jpg")!)
+            XCTFail("followed a redirect to another site")
+        } catch {}
+        XCTAssertFalse(FakeReddit.requests.contains("https://tracker.example/a.jpg"))
+        #endif
+    }
+
+    func testExternalAddressesMustBePublicHTTPS() {
+        let refused = ["http://i.imgur.com/a.jpg", "https://192.168.1.1/a.jpg", "https://[::1]/a.jpg",
+                       "https://localhost/a.jpg", "https://printer.local/a.jpg", "https://router.lan/a.jpg",
+                       "https://user:pw@i.imgur.com/a.jpg", "https://i.imgur.com:8443/a.jpg", "https://intranet/a.jpg",
+                       "https://10.0.0.1/a.jpg", "file:///etc/passwd"]
+        for raw in refused {
+            XCTAssertFalse(MediaDownloader.isAllowed(URL(string: raw)!, kind: .externalImage), raw)
+        }
+        XCTAssertTrue(MediaDownloader.isAllowed(URL(string: "https://i.imgur.com/a.jpg")!, kind: .externalImage))
+        XCTAssertFalse(MediaDownloader.isAllowed(URL(string: "https://i.imgur.com/a.jpg")!, kind: .redditMedia))
+    }
+
+    func testOversizedMediaIsRefusedAndNotLeftOnDisk() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [FakeReddit.self]
+        FakeReddit.reset(["https://i.redd.it/big.jpg": (200, Data(repeating: 7, count: 5_000))])
+        let client = RedditClient(configuration: .init(cookiePolicy: .none), session: URLSession(configuration: configuration))
+        let before = try FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory()).filter { $0.hasPrefix("redditos-media-") }
+        do {
+            _ = try await client.getMedia(URL(string: "https://i.redd.it/big.jpg")!, maxBytes: 1_000)
+            XCTFail("expected the size limit to apply")
+        } catch {
+            XCTAssertEqual(error as? RedditClientError, .httpStatus(413))
+        }
+        let after = try FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory()).filter { $0.hasPrefix("redditos-media-") }
+        XCTAssertEqual(Set(after), Set(before), "the partial file is deleted")
+        let small = try await client.getMedia(URL(string: "https://i.redd.it/big.jpg")!, maxBytes: 10_000)
+        XCTAssertEqual(small.count, 5_000)
+    }
+
+    func testAudioCandidatesSitNextToTheVideo() {
+        let candidates = PostDownloader.audioCandidates(forVideo: URL(string: "https://v.redd.it/xyz/DASH_480.mp4?source=fallback")!)
+        XCTAssertEqual(candidates.first?.absoluteString, "https://v.redd.it/xyz/DASH_AUDIO_128.mp4")
+        XCTAssertTrue(candidates.allSatisfy { $0.host == "v.redd.it" && $0.query == nil })
     }
 }

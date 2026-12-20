@@ -9,10 +9,6 @@ import Foundation
 import Combine
 
 extension User {
-    static public func fetchMe() -> AnyPublisher<User, NetworkError>? {
-        API.shared.request(endpoint: .me).eraseToAnyPublisher()
-    }
-    
     static public func fetchUserAbout(username: String) -> AnyPublisher<ListingHolder<User>, NetworkError>? {
         API.shared.request(endpoint: .userAbout(username: username)).eraseToAnyPublisher()
     }
@@ -25,19 +21,7 @@ extension User {
         return API.shared.request(endpoint: .userOverview(usernmame: name),
                                   params: params)
             .subscribe(on: DispatchQueue.global())
-            .replaceError(with: ListingResponse(error: "error"))
-            .eraseToAnyPublisher()
-    }
-    
-    public func fetchSaved(after: SubredditPost?) -> AnyPublisher<ListingResponse<SubredditPost>, Never> {
-        var params: [String: String] = ["type": "links"]
-        if let listing = after {
-            params["after"] = listing.name
-        }
-        return API.shared.request(endpoint: .userSaved(username: name),
-                                  params: params)
-            .subscribe(on: DispatchQueue.global())
-            .replaceError(with: ListingResponse(error: "error"))
+            .catch { Just(ListingResponse(error: $0.userMessage)) }
             .eraseToAnyPublisher()
     }
     
@@ -49,7 +33,7 @@ extension User {
         return API.shared.request(endpoint: .userSubmitted(username: name),
                                   params: params)
             .subscribe(on: DispatchQueue.global())
-            .replaceError(with: ListingResponse(error: "error"))
+            .catch { Just(ListingResponse(error: $0.userMessage)) }
             .eraseToAnyPublisher()
     }
     
@@ -61,14 +45,8 @@ extension User {
         return API.shared.request(endpoint: .userComments(username: name),
                                   params: params)
             .subscribe(on: DispatchQueue.global())
-            .replaceError(with: ListingResponse(error: "error"))
+            .catch { Just(ListingResponse(error: $0.userMessage)) }
             .eraseToAnyPublisher()
     }
     
-    public func fetchMulti() -> AnyPublisher<[ListingHolder<Multi>], Never> {
-        return API.shared.request(endpoint: .mineMulti)
-            .subscribe(on: DispatchQueue.global())
-            .catch { _ in Empty(completeImmediately: false) }
-            .eraseToAnyPublisher()
-    }
 }

@@ -98,10 +98,8 @@ New settings (Settings > General > Privacy, not yet built in Xcode):
 - **Reddit cookies**: keep between launches, keep until the app quits (the default), or
   don't keep. Moving away from "keep between launches" deletes the stored Reddit cookies.
 
-Still open:
-- Errors still show as empty lists (to fix in the UI work).
-- No "Clear history and cache" option yet.
-- The old login code and Keychain tokens are still there (to be removed in the UI work).
+Left open at the time, all since done (see "Second round"): errors shown as empty lists,
+no "Clear history and cache" option, and the old login code and Keychain tokens.
 
 ## Local subscribe, no voting, save offline (20 December 2026)
 
@@ -127,28 +125,90 @@ Nothing in the app sends anything to Reddit any more. In detail:
 - 69 package tests pass; Backend type-checks against OpenCombine on Linux. The SwiftUI
   changes are not built yet (no Mac).
 
-Not done yet: videos and images on other sites aren't saved; the account section still
-has old screens in code (not in the sidebar); the old Profile, Inbox, Posts and Comments
-items are gone from the sidebar.
+Left for the second round: saving videos and images from other sites, and deleting the
+old account screens.
+
+## Second round (20 December 2026)
+
+What changed for the person using the app:
+- **Subreddit search works again.** It used a POST-only endpoint, which the read-only
+  client refuses; it now uses `GET subreddits/search`.
+- **Errors are shown, not empty lists.** Subreddits, feeds, search, comments and user
+  profiles say what went wrong (blocked network, rate limit, private subreddit…) with a
+  Try Again button. Comments fall back to the saved copy, with a note saying so.
+- **No sign-in code is left.** Removed: `OauthClient`, the KeychainAccess dependency,
+  `CurrentUserStore`, multireddits, the Profile and Submitted screens, the `redditos://`
+  URL scheme, the account endpoints and the debug "copy token" menu. On first launch the
+  app deletes the old Keychain tokens (without ever showing a password prompt) and the
+  cached account file. The READMEs no longer ask for a `secrets.plist`.
+- **New sidebar:**
+  - Home, the feed of your subscriptions, built with `FeedPlan` from combined
+    `r/a+b+c` listings, is the starting screen.
+  - Library: Saved Posts, Saved Comments, History.
+  - Groups, in place of multireddits: create, rename, delete, add a subreddit from its
+    info popover or by right-clicking a subscription. Each group opens as its own feed.
+  - Subscriptions, with a + to search and subscribe.
+  - Recently Visited.
+- **Favorites are now subscriptions.** The old favorites were already imported into
+  subscriptions on first launch; the separate list is gone, and the old file is kept as
+  it was. Subreddit > Subscribe (⇧⌘F) replaces Toggle favorite.
+- **History screen**: open a past post (from its saved copy, or fetched by id), remove
+  entries, pause or clear history.
+- **File > Import Library… / Export Library…** Import takes this app's export, Reddit's
+  data-export CSVs, the old favorites file, or a list of subreddit names, up to 50 MB, and
+  says what it added. Imported saved posts can then be downloaded from the Saved screen.
+  The app's file access changed from read-only to read-write for files the person picks,
+  so Export can write.
+- **Settings > General > Privacy: Clear History and Cache…** Clears reading history,
+  recently visited subreddits, Reddit cookies, cached responses and cached images.
+  Subscriptions, groups and saved posts stay.
+- **Saving now includes Reddit videos with their sound.** Reddit keeps sound in a separate
+  file; both are saved and played together offline. Online, videos play Reddit's stream,
+  which has sound (the old code played the silent file).
+- **Optional: save images from other sites** (Settings, off by default).
+
+Security and usability pass, fixed:
+- **Media downloads** use their own session: no cookies, no cache, no Referer. Redirects
+  are only followed to the same kind of address, so a Reddit media link can't bounce the app
+  to another site. Files stream to disk and stop as soon as they pass the size limit
+  (25 MB per image, 300 MB per video). Pages pretending to be images are refused.
+- **Images from other sites** must be https on a public host name: IP addresses, local
+  names (`.local`, `.lan`, `localhost`…), other ports and user names are refused, so a post
+  can't make the app contact devices on the person's network.
+- **Clicked links**: only http(s) links open, everywhere in the window including inside
+  Markdown. `file:`, `javascript:` and app links are ignored; `/r/…` links open on
+  reddit.com.
+- **Markdown images** in posts and comments loaded automatically, so a post could log every
+  reader's IP address with an invisible image. They're now shown as links.
+- **Third-party images and video thumbnails** (Imgur, YouTube…) loaded as soon as a post or
+  list appeared. They now follow the link-preview setting: off means they load on click.
+- **Request paths**: subreddit names, typed or from Reddit's data, go into paths. The client
+  now refuses paths with anything but plain characters or with `.`/`..` segments, and
+  "Go to r/…" only appears for valid names.
+- **Crashes on bad data**: flair rendering force-unwrapped Reddit's fields.
+- **Opening a user by name** loaded the profile but never its posts or comments.
+- "Refresh comments" was enabled only when no post was selected (inverted).
+- Changing the sort while a page was loading was ignored; the next-page request no longer
+  repeats while one is running.
+- Checking whether a post has a saved copy read the whole saved file.
+
+Checks: 78 package tests pass on Linux (one redirect test runs only on macOS); Backend
+type-checks against OpenCombine. **The app itself has not been built**: it needs Xcode.
 
 ## Next steps
 
-1. Run `swift run reddit-probe` on a Mac, from a home connection.
-2. Build the app in Xcode and fix whatever the Backend change breaks.
-3. Remove the account features:
-   - `OauthClient`, the KeychainAccess dependency, `secrets.plist` and the
-     `redditos://auth` URL handling;
-   - the account parts of `CurrentUserStore`;
-   - the Profile, Saved and Submitted screens, and the account subscriptions and
-     multireddits in the sidebar;
-   - `Endpoint` cases `me`, `mineSubscriptions`, `mineMulti` and `accessToken`.
-4. Show `RedditClientError` messages where lists would otherwise be empty.
-5. Finish connecting `RedditLibrary`: groups, a home feed, a History screen, and
-   Import/Export menu items.
-6. Modernize:
+1. Build the app in Xcode 16 and fix what breaks. This round changed many SwiftUI files
+   and added three (`GroupViews.swift`, `FeedView.swift`, `LibraryScreens.swift`) to the
+   project file by hand.
+2. Run `swift run reddit-probe` on a Mac, from a home connection.
+3. Try the flows by hand: subscribe, groups, Home, save a video post and play it offline,
+   import Reddit's CSVs, export, clear history and cache.
+4. Modernize:
    - Swift 6 and async/await instead of Combine;
    - `@Observable` (macOS 14) and `NavigationSplitView`;
-   - better video, gallery and Markdown display.
+   - better gallery and Markdown display.
+5. Possibly: NSFW handling (search leaves NSFW subreddits out), a cancel button for long
+   saves, and a size limit or clean-up for the saved posts folder.
 
 ## Open questions
 

@@ -7,14 +7,15 @@ public enum Endpoint {
     case search
     case searchPosts(name: String)
     case comments(name: String, id: String)
-    case accessToken
-    case me, mineSubscriptions, mineMulti
     case userAbout(username: String)
     case userOverview(usernmame: String)
-    case userSaved(username: String)
     case userSubmitted(username: String)
     case userComments(username: String)
     case trendingSubreddits
+    /// A combined listing such as `r/swift+iosprogramming/hot`, as built by `FeedPlan`.
+    case combinedFeed(path: String)
+    /// One post by its fullname (`t3_<id>`), wherever it was posted.
+    case postByID(fullname: String)
     
     func path() -> String {
         switch self {
@@ -27,29 +28,23 @@ public enum Endpoint {
                 return "r/\(name)"
             }
         case .searchSubreddit:
-            return "api/search_subreddits"
+            return "subreddits/search"
         case let .comments(name, id):
             return "r/\(name)/comments/\(id)"
-        case .accessToken:
-            return "api/v1/access_token"
-        case .me:
-            return "api/v1/me"
-        case .mineSubscriptions:
-            return "subreddits/mine/subscriber"
-        case .mineMulti:
-            return "api/multi/mine"
         case let .subredditAbout(name):
             return "r/\(name)/about"
         case let .userAbout(username):
             return "user/\(username)/about"
         case let .userOverview(username):
             return "user/\(username)/overview"
-        case let .userSaved(username):
-            return "user/\(username)/saved"
         case let .userSubmitted(username):
             return "user/\(username)/submitted"
         case let .userComments(username):
             return "user/\(username)/comments"
+        case let .combinedFeed(path):
+            return path
+        case let .postByID(fullname):
+            return "by_id/\(fullname)"
         case .trendingSubreddits:
             return "api/trending_subreddits"
         case .search:

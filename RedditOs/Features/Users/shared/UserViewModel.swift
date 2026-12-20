@@ -17,6 +17,9 @@ class UserViewModel: ObservableObject {
     @Published public private(set) var overview: [GenericListingContent]?
     @Published public private(set) var submittedPosts: [SubredditPost]?
     @Published public private(set) var comments: [Comment]?
+    /// Why the profile or its posts couldn't be loaded (deleted or suspended accounts, a
+    /// blocked network…).
+    @Published public private(set) var errorMessage: String?
     
     private var cancellable: AnyCancellable?
     private var disposables: [AnyCancellable?] = []
@@ -37,19 +40,31 @@ class UserViewModel: ObservableObject {
     }
     
     func fetchUser() {
+        errorMessage = nil
         cancellable = User.fetchUserAbout(username: username)?
             .receive(on: DispatchQueue.main)
-            .sink(receiveCompletion: { error in
-                print(error)
-            }, receiveValue: { data in
+            .sink(receiveCompletion: { [weak self] completion in
+                if case let .failure(error) = completion {
+                    self?.errorMessage = error.userMessage
+                }
+            }, receiveValue: { [weak self] data in
+                guard let self = self else { return }
                 self.user = data.data
+                // Opened by name: the posts and comments can load now the account is known.
+                if self.overview == nil { self.fetchOverview() }
+                if self.submittedPosts == nil { self.fetchSubmitted(after: nil) }
+                if self.comments == nil { self.fetchComment(after: nil) }
             })
     }
     
     func fetchOverview() {
+        errorMessage = nil
         let cancellable = user?.fetchOverview(after: afterOverview)
             .receive(on: DispatchQueue.main)
             .sink{ content in
+                if content.data == nil, let message = content.errorMessage {
+                    self.errorMessage = message
+                }
                 self.afterOverview = content.data?.after
                 let listings = content.data?.children.map{ $0.data }
                 if self.overview?.last != nil, let listings = listings {

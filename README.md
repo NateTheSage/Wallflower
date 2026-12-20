@@ -17,5 +17,7 @@ SwiftUI 3 add a ton of features, polish and performance improvements that this a
 
 ## Dev environment
 
-If you want to login with your Reddit account building the project from the source you'll need to create a file `secrets.plist` in `Packages/Backend/Sources/Backend/Resources` with your Reddit app id as `client_id` key/value. Create an reddit app [here](https://www.reddit.com/prefs/apps) and use `redditos://auth` as redirect url.
+You need Xcode 16 or later and macOS 12 or later. No Reddit account, app registration or `secrets.plist` is needed: the app reads public Reddit pages the way a logged-out browser does, and keeps subscriptions, saved posts and history on your Mac. See `docs/anonymous-browsing.md` for how it works.
+
+To check whether anonymous access works from your network, run `swift run reddit-probe` in `Packages/RedditClient`.
 

@@ -41,13 +41,13 @@ struct FlairView: View {
         if let texts = richText {
             HStack(spacing: 4) {
                 ForEach(texts, id: \.self) { text in
-                    if text.e == "emoji" {
-                        KFImage(text.u!)
+                    if text.e == "emoji", let emoji = text.u, RedditClient.isRedditMediaURL(emoji) {
+                        KFImage(emoji)
                             .resizable()
                             .aspectRatio(contentMode: .fit)
                             .frame(width: 20, height: 20)
-                    } else if text.e == "text" {
-                        Text(text.t!)
+                    } else if text.e == "text", let label = text.t {
+                        Text(label)
                             .foregroundColor(textColor)
                             .font(display == .small ? .footnote : .callout)
                             .fontWeight(.semibold)

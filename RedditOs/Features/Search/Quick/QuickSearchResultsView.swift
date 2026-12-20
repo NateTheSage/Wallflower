@@ -10,7 +10,6 @@ import Backend
 
 struct QuickSearchResultsView: View {
     @EnvironmentObject private var uiState: UIState
-    @EnvironmentObject private var currentUser: CurrentUserStore
     @EnvironmentObject private var searchState: QuickSearchState
     
     struct ResultContainerView<Content: View>: View {
@@ -59,11 +58,13 @@ struct QuickSearchResultsView: View {
                     uiState.searchRoute = .searchPostsResult
                 }
             
-            QuickSearchResultRow(icon: nil,
-                                       name: "Go to r/\(searchState.searchText)")
-                .onTapGesture {
-                    uiState.searchRoute = .subreddit(subreddit: searchState.searchText)
-                }
+            // Only offered for text that can be a subreddit name.
+            if let name = SubredditName.normalize(searchState.searchText) {
+                QuickSearchResultRow(icon: nil, name: "Go to r/\(name)")
+                    .onTapGesture {
+                        uiState.searchRoute = .subreddit(subreddit: name)
+                    }
+            }
         }
     }
     
@@ -88,7 +89,11 @@ struct QuickSearchResultsView: View {
             if searchState.isLoading {
                 LoadingRow(text: nil)
             } else if let results = searchState.results {
-                if results.isEmpty {
+                if results.isEmpty, let message = searchState.errorMessage {
+                    Label(message, systemImage: "exclamationmark.triangle")
+                        .foregroundColor(.textColor)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if results.isEmpty {
                     Label("No matching search for \(searchState.searchText)",
                           systemImage: "exclamationmark.triangle")
                         .foregroundColor(.textColor)

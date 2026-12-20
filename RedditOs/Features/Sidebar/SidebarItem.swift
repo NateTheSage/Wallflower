@@ -9,7 +9,7 @@ import Foundation
 import SwiftUI
 
 enum SidebarItem: String, CaseIterable, Identifiable, Equatable {
-    case home, account, recentlyVisited, favorites, subscription, multi
+    case home, library, groups, subscription, recentlyVisited
     
     var id: String {
         rawValue
@@ -19,16 +19,14 @@ enum SidebarItem: String, CaseIterable, Identifiable, Equatable {
         switch self {
         case .home:
             return "Home"
-        case .account:
-            return "Account"
-        case .favorites:
-            return "Favorites"
+        case .library:
+            return "Library"
+        case .groups:
+            return "Groups"
         case .recentlyVisited:
             return "Recently Visited"
         case .subscription:
             return "Subscriptions"
-        case .multi:
-            return "Multireddits"
         }
     }
 }

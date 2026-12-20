@@ -18,7 +18,7 @@ extension Comment {
         let params: [String: String] = ["sort": sort.rawValue]
         return API.shared.request(endpoint: .comments(name: subreddit, id: id), params: params)
             .subscribe(on: DispatchQueue.global())
-            .replaceError(with: [])
+            .catch { Just([ListingResponse(error: $0.userMessage)]) }
             .eraseToAnyPublisher()
     }
 }

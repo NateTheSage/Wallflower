@@ -11,6 +11,9 @@ import RedditLibrary
 /// offline.
 public final class LocalLibrary: ObservableObject {
     public static let shared = LocalLibrary()
+    /// UserDefaults key, off by default: saving a post also downloads an image it links to on
+    /// another site.
+    public static let saveExternalMediaKey = "saveExternalMedia"
 
     @Published public private(set) var library = Library()
     /// Posts being downloaded for saving, by fullname (`t3_<id>`).
@@ -19,6 +22,10 @@ public final class LocalLibrary: ObservableObject {
     @Published public private(set) var lastError: String?
     /// Anything to tell the person about opening the library (see `LibraryStore.OpenNote`).
     @Published public private(set) var openNote: LibraryStore.OpenNote?
+    /// Something that worked and is worth saying, such as what an import added.
+    @Published public private(set) var notice: String?
+    /// True while imported saved posts are being downloaded.
+    @Published public private(set) var isDownloadingMissing = false
 
     public let store: LibraryStore
     public let archive: SavedPostArchive
@@ -52,6 +59,37 @@ public final class LocalLibrary: ObservableObject {
         lastError = nil
     }
 
+    /// Shows `message` the way library errors are shown.
+    public func report(_ message: String) {
+        lastError = message
+    }
+
+    public func dismissNotice() {
+        notice = nil
+    }
+
+    public func dismissOpenNote() {
+        openNote = nil
+    }
+
+    /// `openNote` worded for the person.
+    public var openNoteMessage: String? {
+        switch openNote {
+        case nil:
+            return nil
+        case let .unreadableFileMovedAside(movedTo):
+            return "Your library file couldn't be read, so a new one was started. The old file was kept as “\(movedTo.lastPathComponent)” in the same folder."
+        case let .unreadableFileKept(at):
+            return "Your library file at “\(at.path)” couldn't be read or moved aside, so changes can't be saved this session."
+        case .newerVersion:
+            return "Your library was saved by a newer version of the app. It's open read-only, so changes won't be saved."
+        case let .importedLegacyFavorites(count):
+            return count == 1
+                ? "Your favorite subreddit from the earlier version is now a subscription."
+                : "Your \(count) favorite subreddits from the earlier version are now subscriptions."
+        }
+    }
+
     // MARK: - Subscriptions
 
     public var subscriptions: [LibrarySubreddit] { library.subscriptions }
@@ -70,6 +108,30 @@ public final class LocalLibrary: ObservableObject {
                 library.subscribe(to: name, iconURL: icon, at: Date())
             }
         }
+    }
+
+    // MARK: - Groups
+
+    public var groups: [SubredditGroup] { library.groups }
+
+    public func createGroup(named name: String, subreddits: [String] = []) {
+        update { $0.createGroup(named: name, subreddits: subreddits) }
+    }
+
+    public func renameGroup(_ id: UUID, to name: String) {
+        update { $0.renameGroup(id, to: name) }
+    }
+
+    public func deleteGroup(_ id: UUID) {
+        update { $0.deleteGroup(id) }
+    }
+
+    public func add(_ subreddit: String, toGroup id: UUID) {
+        update { $0.add(subreddit, toGroup: id) }
+    }
+
+    public func remove(_ subreddit: String, fromGroup id: UUID) {
+        update { $0.remove(subreddit, fromGroup: id) }
     }
 
     // MARK: - Saved posts
@@ -99,10 +161,12 @@ public final class LocalLibrary: ObservableObject {
         let downloader = self.downloader
         let store = self.store
         let title = post.title
+        let external = UserDefaults.standard.bool(forKey: Self.saveExternalMediaKey)
         Task { [weak self] in
             var failure: String?
             do {
-                let saved = try await downloader.download(postID: fullname, commentSort: commentSort, savedAt: Date())
+                let saved = try await downloader.download(postID: fullname, commentSort: commentSort, savedAt: Date(),
+                                                          includeExternalImages: external)
                 try await store.update { $0.save(saved) }
             } catch {
                 failure = "Couldn't save “\(title)”. \(Self.describe(error))"
@@ -119,6 +183,46 @@ public final class LocalLibrary: ObservableObject {
     /// Saved posts, newest first, read from their offline copies.
     public var savedPosts: [SubredditPost] {
         library.savedPosts.compactMap { archivedPost($0.id) }
+    }
+
+    /// Saved posts without an offline copy yet, usually brought in from Reddit's data export.
+    public var savedPostsWithoutCopy: [SavedPost] {
+        library.savedPosts.filter { !archive.contains(postID: $0.id) }
+    }
+
+    /// Downloads the saved posts that have no offline copy, one at a time. Posts Reddit no
+    /// longer has (deleted, or in a private subreddit) are kept in the list and counted.
+    public func downloadMissingSavedPosts() {
+        guard !isDownloadingMissing else { return }
+        let missing = savedPostsWithoutCopy
+        guard !missing.isEmpty else { return }
+        isDownloadingMissing = true
+        let downloader = self.downloader
+        let store = self.store
+        let external = UserDefaults.standard.bool(forKey: Self.saveExternalMediaKey)
+        Task { [weak self] in
+            var failed = 0
+            for post in missing {
+                if Task.isCancelled { break }
+                do {
+                    let saved = try await downloader.download(postID: post.id, savedAt: post.savedAt,
+                                                              includeExternalImages: external)
+                    try await store.update { $0.save(saved) }
+                } catch {
+                    failed += 1
+                }
+            }
+            let downloaded = missing.count - failed
+            await MainActor.run {
+                guard let self = self else { return }
+                self.isDownloadingMissing = false
+                self.archivedPostCache = [:]
+                self.objectWillChange.send()
+                self.notice = failed == 0
+                    ? "Downloaded \(downloaded) saved \(downloaded == 1 ? "post" : "posts")."
+                    : "Downloaded \(downloaded) saved \(downloaded == 1 ? "post" : "posts"). \(failed) couldn't be downloaded: they may have been deleted, or Reddit may be refusing requests."
+            }
+        }
     }
 
     /// The offline copy of a saved post, if there is one.
@@ -153,7 +257,22 @@ public final class LocalLibrary: ObservableObject {
         archive.localFile(for: url, postID: postID)
     }
 
+    /// The saved copy of a Reddit video and, if it was found, its sound (Reddit keeps them in
+    /// separate files).
+    public func localVideo(for url: URL, postID: String) -> (video: URL, audio: URL?)? {
+        guard let video = archive.localFile(for: url, postID: postID) else { return nil }
+        let audio = PostDownloader.audioCandidates(forVideo: url).lazy
+            .compactMap { self.archive.localFile(for: $0, postID: postID) }.first
+        return (video, audio)
+    }
+
     // MARK: - Saved comments
+
+    public var savedComments: [SavedComment] { library.savedComments }
+
+    public func unsave(comment id: String) {
+        update { $0.unsave(comment: id) }
+    }
 
     public func isSaved(_ comment: Comment) -> Bool {
         library.isSaved(comment: comment.id)
@@ -188,6 +307,73 @@ public final class LocalLibrary: ObservableObject {
         update { $0.recordVisit(entry) }
     }
 
+    public var history: [HistoryEntry] { library.history }
+
+    public var isHistoryEnabled: Bool { library.historyEnabled }
+
+    /// Pausing history stops new visits being recorded; what's there stays until cleared.
+    public func setHistoryEnabled(_ enabled: Bool) {
+        update { $0.historyEnabled = enabled }
+    }
+
+    public func removeFromHistory(_ id: String) {
+        update { $0.removeFromHistory(post: id) }
+    }
+
+    public func clearHistory() {
+        update { $0.clearHistory() }
+    }
+
+    /// Clears what browsing leaves behind: reading history, recently visited subreddits,
+    /// Reddit's cookies and cached responses. Subscriptions, groups and saved items stay.
+    public func clearBrowsingData(localData: LocalDataStore = .shared, client: RedditClient = .shared) {
+        clearHistory()
+        localData.clearRecentlyVisited()
+        Task { await client.clearCookiesAndCache() }
+    }
+
+    // MARK: - Import and export
+
+    /// The whole library as JSON (subscriptions, groups, saved items, history). Offline copies
+    /// of saved posts aren't included; they can be downloaded again after an import.
+    public func exportData() async throws -> Data {
+        try await store.exportData()
+    }
+
+    /// Adds what's new in `data` (an export from this app, Reddit's data-export CSVs, the old
+    /// favorites file, or a list of subreddits) and says what was added in `notice`.
+    public func importData(_ data: Data) async {
+        do {
+            let (summary, _) = try await store.importData(data)
+            let message = Self.describe(summary)
+            await MainActor.run { self.notice = message }
+        } catch {
+            let message = "Nothing was imported. \(Self.describe(error))"
+            await MainActor.run { self.lastError = message }
+        }
+    }
+
+    static func describe(_ summary: MergeSummary) -> String {
+        if summary.isEmpty {
+            return "Everything in that file is already in your library."
+        }
+        var parts: [String] = []
+        func add(_ count: Int, _ one: String, _ many: String) {
+            if count > 0 { parts.append("\(count) \(count == 1 ? one : many)") }
+        }
+        add(summary.subscriptions, "subscription", "subscriptions")
+        add(summary.groups, "group", "groups")
+        add(summary.groupMembers, "group member", "group members")
+        add(summary.savedPosts, "saved post", "saved posts")
+        add(summary.savedComments, "saved comment", "saved comments")
+        add(summary.historyEntries, "history entry", "history entries")
+        var message = "Added " + parts.joined(separator: ", ") + "."
+        if summary.savedPosts > 0 {
+            message += " Saved posts can be downloaded for offline reading from the Saved screen."
+        }
+        return message
+    }
+
     // MARK: - Helpers
 
     private func update(_ change: @escaping @Sendable (inout Library) -> Void) {
@@ -206,6 +392,10 @@ public final class LocalLibrary: ObservableObject {
         switch error {
         case LibraryStore.StoreError.readOnly:
             return "Your library was saved by a newer version of the app, so it can't be changed here."
+        case LibraryTransfer.TransferError.nothingFound:
+            return "The file didn't contain anything this app recognises: subscriptions, saved posts or a library export."
+        case let LibraryTransfer.TransferError.newerVersion(version):
+            return "The file was made by a newer version of the app (format \(version))."
         case let error as RedditClientError:
             return error.localizedDescription
         default:

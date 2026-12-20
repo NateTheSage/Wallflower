@@ -17,17 +17,15 @@ class QuickSearchState: ObservableObject {
     @Published var filteredSubscriptions: [LibrarySubreddit]?
     @Published var trending: TrendingSubreddits?
     @Published var isLoading = false
+    /// Why the last search found nothing, when it failed rather than came back empty.
+    @Published var errorMessage: String?
     
-    private var currentUser: CurrentUserStore
-    
-    private var subredditSearchPublisher: AnyPublisher<SubredditResponse, Never>?
+    private var subredditSearchPublisher: AnyPublisher<ListingResponse<Subreddit>, Never>?
     private var postSearchPublisher: AnyPublisher<ListingResponse<SubredditPost>, Never>?
     private var cancellableSet: Set<AnyCancellable> = Set()
     private var searchCancellable: AnyCancellable?
     
-    init(currentUser: CurrentUserStore = .shared) {
-        self.currentUser = currentUser
-        
+    init() {
         $searchText
             .subscribe(on: DispatchQueue.global())
             .debounce(for: .milliseconds(500), scheduler: DispatchQueue.main)
@@ -35,8 +33,11 @@ class QuickSearchState: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink(receiveValue: { [weak self] text in
                 if text.isEmpty {
+                    self?.searchCancellable?.cancel()
                     self?.isLoading = false
+                    self?.errorMessage = nil
                     self?.results = nil
+                    self?.postResults = nil
                 } else {
                     self?.isLoading = true
                     self?.search(with: text)
@@ -60,22 +61,20 @@ class QuickSearchState: ObservableObject {
     private func search(with text: String) {
         searchCancellable?.cancel()
                 
-        subredditSearchPublisher = API.shared.request(endpoint: .searchSubreddit, httpMethod: "POST", params: ["query": text])
-            .subscribe(on: DispatchQueue.global())
-            .replaceError(with: SubredditResponse())
-            .eraseToAnyPublisher()
+        subredditSearchPublisher = Subreddit.search(query: text)
         
         postSearchPublisher = API.shared.request(endpoint: .search, params: ["q": text])
             .subscribe(on: DispatchQueue.global())
-            .replaceError(with: ListingResponse(error: "error"))
+            .catch { Just(ListingResponse(error: $0.userMessage)) }
             .eraseToAnyPublisher()
         
         searchCancellable = Publishers.Zip(subredditSearchPublisher!,
                                            postSearchPublisher!)
             .receive(on: DispatchQueue.main)
             .sink(receiveValue: { [weak self] subreddits, posts in
-                self?.results = subreddits.subreddits.map{ $0 }
-                self?.postResults = posts.data?.children.map{ $0.data }
+                self?.results = subreddits.data?.children.map{ SubredditSmall.makeSubredditSmall(with: $0.data) } ?? []
+                self?.postResults = posts.data?.children.map{ $0.data } ?? []
+                self?.errorMessage = subreddits.errorMessage ?? posts.errorMessage
                 self?.isLoading = false
             })
         

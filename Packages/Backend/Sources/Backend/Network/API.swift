@@ -75,15 +75,6 @@ public class API {
         }
         .eraseToAnyPublisher()
     }
-
-    /// Kept for existing callers (voting, saving, subscribing). Browsing without an account
-    /// cannot change anything on Reddit, so this answers with an error and sends nothing.
-    public func POST(endpoint: Endpoint,
-                     isJSONEndpoint: Bool = true,
-                     params: [String: String]? = nil) -> AnyPublisher<NetworkResponse, Never> {
-        Just(NetworkResponse(error: RedditError.processNetworkError(error: .readOnly)))
-            .eraseToAnyPublisher()
-    }
 }
 
 /// Holds the task behind one request so a cancelled subscription can cancel it, even if the

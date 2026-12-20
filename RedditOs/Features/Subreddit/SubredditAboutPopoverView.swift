@@ -9,17 +9,9 @@ import SwiftUI
 import Backend
 
 struct SubredditAboutPopoverView: View {
-    @EnvironmentObject private var localData: LocalDataStore
     @ObservedObject var viewModel: SubredditViewModel
     @ObservedObject private var library = LocalLibrary.shared
     @State private var isSubscribeHovered = false
-    
-    var isFavorite: Bool {
-        guard let subreddit = viewModel.subreddit else {
-            return false
-        }
-        return localData.favorites.contains(SubredditSmall.makeSubredditSmall(with: subreddit))
-    }
     
     var isSubscriber: Bool {
         library.isSubscribed(to: viewModel.subreddit?.displayName ?? viewModel.name)
@@ -29,7 +21,7 @@ struct SubredditAboutPopoverView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .center, spacing: 16) {
-                    if let subreddit = viewModel.subreddit {
+                    Group {
                         Button(action: {
                             viewModel.toggleSubscribe()
                         }, label: {
@@ -38,22 +30,13 @@ struct SubredditAboutPopoverView: View {
                             } else {
                                 Text(isSubscriber ? "Subscribed" : "Subscribe")
                             }
-                        }).onHover(perform: { hovering in
+                        })
+                        .onHover(perform: { hovering in
                             isSubscribeHovered = hovering
                         })
+                        .help("Subscriptions are kept on this Mac")
                         
-                        Button(action: {
-                            if isFavorite {
-                                localData.remove(favorite: SubredditSmall.makeSubredditSmall(with: subreddit))
-                            } else {
-                                localData.add(favorite: SubredditSmall.makeSubredditSmall(with: subreddit))
-                            }
-                        }, label: {
-                            Image(systemName: isFavorite ? "star.fill" : "star")
-                                .resizable()
-                                .frame(width: 16, height: 16)
-                                .foregroundColor(isFavorite ? .redditGold : nil)
-                        }).buttonStyle(BorderlessButtonStyle())
+                        GroupMenu(subreddit: viewModel.subreddit?.displayName ?? viewModel.name)
                     }
                 }
                 Text("About Community")
@@ -94,6 +77,6 @@ struct SubredditAboutPopoverView: View {
 
 struct SubredditAboutPopoverView_Previews: PreviewProvider {
     static var previews: some View {
-        SubredditAboutPopoverView(viewModel: SubredditViewModel(name: static_subreddit.name)).environmentObject(LocalDataStore())
+        SubredditAboutPopoverView(viewModel: SubredditViewModel(name: static_subreddit.name))
     }
 }

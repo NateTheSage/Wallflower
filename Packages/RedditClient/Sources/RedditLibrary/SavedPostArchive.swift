@@ -24,8 +24,9 @@ public actor SavedPostArchive {
         case invalidPostID
     }
 
-    /// Stores `document` (the post's page as JSON) and `media`, replacing any earlier copy.
-    public func store(postID: String, document: Data, media: [URL: Data]) throws {
+    /// Stores `document` (the post's page as JSON) and its media, replacing any earlier copy.
+    /// `media` holds files in memory; `mediaFiles` holds downloaded files, which are moved in.
+    public func store(postID: String, document: Data, media: [URL: Data] = [:], mediaFiles: [URL: URL] = [:]) throws {
         guard let postFolder = postFolder(for: postID) else { throw ArchiveError.invalidPostID }
         let fileManager = FileManager.default
         try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -37,6 +38,13 @@ public actor SavedPostArchive {
             try document.write(to: staging.appendingPathComponent("post.json"))
             for (url, data) in media {
                 try data.write(to: mediaFolder.appendingPathComponent(Self.mediaFileName(for: url)))
+            }
+            for (url, file) in mediaFiles {
+                let destination = mediaFolder.appendingPathComponent(Self.mediaFileName(for: url))
+                if fileManager.fileExists(atPath: destination.path) {
+                    try fileManager.removeItem(at: destination)
+                }
+                try fileManager.moveItem(at: file, to: destination)
             }
             if fileManager.fileExists(atPath: postFolder.path) {
                 try fileManager.removeItem(at: postFolder)
@@ -62,7 +70,8 @@ public actor SavedPostArchive {
     }
 
     public nonisolated func contains(postID: String) -> Bool {
-        document(for: postID) != nil
+        guard let postFolder = postFolder(for: postID) else { return false }
+        return FileManager.default.fileExists(atPath: postFolder.appendingPathComponent("post.json").path)
     }
 
     /// The saved file for the image at `remote` in post `postID`, if it was downloaded. The

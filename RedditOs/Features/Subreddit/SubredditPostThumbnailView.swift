@@ -12,6 +12,19 @@ import Kingfisher
 struct SubredditPostThumbnailView: View {
     @ObservedObject var viewModel: PostViewModel
     @ObservedObject private var library = LocalLibrary.shared
+    @AppStorage(SettingsKey.link_previews_enabled) private var linkPreviews = false
+    
+    /// Reddit's own thumbnail, or (with link previews on) the thumbnail of an embedded video,
+    /// which comes from the site it's embedded from.
+    private var thumbnail: URL? {
+        if let url = post.thumbnailURL, RedditClient.isRedditMediaURL(url) {
+            return url
+        }
+        if linkPreviews {
+            return post.thumbnailURL ?? post.secureMedia?.oembed?.thumbnailUrlAsURL
+        }
+        return nil
+    }
     
     private var post: SubredditPost {
         viewModel.post
@@ -19,7 +32,7 @@ struct SubredditPostThumbnailView: View {
     
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if let url = post.thumbnailURL ?? post.secureMedia?.oembed?.thumbnailUrlAsURL {
+            if let url = thumbnail {
                 KFImage(url)
                     .frame(width: 80, height: 60)
                     .aspectRatio(contentMode: .fit)

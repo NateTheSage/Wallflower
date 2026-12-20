@@ -29,7 +29,6 @@ struct PopoverSearchSubredditRow: View {
                 }
                 VStack(alignment: .leading) {
                     Text(subreddit.name)
-                        .foregroundColor(.white)
                         .font(.headline)
                         .fontWeight(.bold)
                     Text("Subscribers: \(subreddit.subscriberCount)")

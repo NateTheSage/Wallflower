@@ -22,6 +22,8 @@ public actor RedditClient {
 
     private var session: URLSession
     private let sessionWasProvided: Bool
+    /// Downloads media for saved posts, without cookies and with redirects checked.
+    public nonisolated let media: MediaDownloader
     private let sleep: @Sendable (TimeInterval) async throws -> Void
     private let now: @Sendable () -> Date
 
@@ -39,6 +41,9 @@ public actor RedditClient {
         self.cookiePolicy = configuration.cookiePolicy
         self.session = session ?? URLSession(configuration: Self.makeSessionConfiguration(configuration.cookiePolicy))
         self.sessionWasProvided = session != nil
+        self.media = MediaDownloader(baseConfiguration: session?.configuration,
+                                     userAgent: configuration.userAgent,
+                                     acceptLanguage: configuration.acceptLanguage)
         self.sleep = sleep
         self.now = now
         self.tokens = Double(max(1, configuration.burstSize))
@@ -48,6 +53,9 @@ public actor RedditClient {
     /// fetches `https://www.reddit.com/r/swift/hot.json`. Throws `CancellationError` if the
     /// calling task is cancelled.
     public func get(path: String, query: [String: String] = [:], json: Bool = true) async throws -> Data {
+        guard Self.isSafePath(path) else {
+            throw RedditClientError.forbidden(reason: "not a Reddit page address")
+        }
         let url = makeURL(path: path, query: query, json: json)
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
@@ -77,23 +85,10 @@ public actor RedditClient {
     /// Downloads an image or other file hosted by Reddit itself (such as i.redd.it), for saving
     /// a post. Other hosts are refused, so saving never contacts a third-party site. Media
     /// doesn't count against the API pace, but a cancelled task still stops the download.
-    public func getMedia(_ url: URL, maxBytes: Int = 25_000_000) async throws -> Data {
-        guard Self.isRedditMediaURL(url) else {
-            throw RedditClientError.forbidden(reason: "not a Reddit media address")
-        }
-        var request = URLRequest(url: url)
-        request.setValue(configuration.userAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue(configuration.acceptLanguage, forHTTPHeaderField: "Accept-Language")
-        try Task.checkCancellation()
-        let (data, response) = try await send(request)
-        guard let http = response as? HTTPURLResponse else { throw RedditClientError.invalidResponse }
-        guard (200...299).contains(http.statusCode) else {
-            throw http.statusCode == 404 ? RedditClientError.notFound : RedditClientError.httpStatus(http.statusCode)
-        }
-        guard data.count <= maxBytes else {
-            throw RedditClientError.httpStatus(413)
-        }
-        return data
+    public nonisolated func getMedia(_ url: URL, maxBytes: Int = 25_000_000) async throws -> Data {
+        let file = try await media.download(url, kind: .redditMedia, maxBytes: maxBytes)
+        defer { try? FileManager.default.removeItem(at: file) }
+        return try Data(contentsOf: file)
     }
 
     /// True for https addresses on the hosts Reddit serves images and media from: redd.it,
@@ -125,6 +120,19 @@ public actor RedditClient {
         }
     }
 
+    /// Forgets Reddit's cookies (stored and in memory) and cached responses, so the next
+    /// request looks like a first visit. The cookie setting itself is unchanged.
+    public func clearCookiesAndCache() {
+        Self.deleteStoredRedditCookies()
+        session.configuration.urlCache?.removeAllCachedResponses()
+        URLCache.shared.removeAllCachedResponses()
+        if !sessionWasProvided {
+            // A new session starts with an empty in-memory cookie store.
+            session.finishTasksAndInvalidate()
+            session = URLSession(configuration: Self.makeSessionConfiguration(cookiePolicy))
+        }
+    }
+
     /// Deletes Reddit's cookies from the app's permanent cookie store.
     public static func deleteStoredRedditCookies(from storage: HTTPCookieStorage = .shared) {
         for cookie in storage.cookies ?? [] where Self.isRedditDomain(cookie.domain) {
@@ -138,6 +146,18 @@ public actor RedditClient {
     }
 
     // MARK: - Request building
+
+    /// True for paths made only of plain segments (`r/swift/hot`, `r/a+b/new`, `by_id/t3_abc`):
+    /// letters, digits and `_ - + . ~`, with no `.` or `..` segments. Subreddit names typed by
+    /// the person or sent by Reddit end up in paths, so anything else is refused rather than
+    /// sent somewhere unexpected.
+    public static func isSafePath(_ path: String) -> Bool {
+        let segments = path.split(separator: "/", omittingEmptySubsequences: true)
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-+.~")
+        return segments.allSatisfy { segment in
+            segment != "." && segment != ".." && segment.unicodeScalars.allSatisfy(allowed.contains)
+        }
+    }
 
     nonisolated func makeURL(path: String, query: [String: String], json: Bool) -> URL {
         var trimmed = path

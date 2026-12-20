@@ -7,6 +7,7 @@
 
 import Foundation
 import Combine
+import RedditLibrary
 
 extension SubredditPost {    
     static public func fetch(subreddit: String,
@@ -19,7 +20,18 @@ extension SubredditPost {
         return API.shared.request(endpoint: .subreddit(name: subreddit, sort: sort),
                                   params: params)
             .subscribe(on: DispatchQueue.global())
-            .replaceError(with: ListingResponse(error: "error"))
+            .catch { Just(ListingResponse(error: $0.userMessage)) }
+            .eraseToAnyPublisher()
+    }
+    
+    /// Loads one post by id, for opening it from history or a saved comment.
+    static public func fetch(id: String) -> AnyPublisher<ListingResponse<SubredditPost>, Never> {
+        guard let fullname = RedditFullname.validPost(id) else {
+            return Just(ListingResponse(error: "That isn't a Reddit post id.")).eraseToAnyPublisher()
+        }
+        return API.shared.request(endpoint: .postByID(fullname: fullname))
+            .subscribe(on: DispatchQueue.global())
+            .catch { Just(ListingResponse(error: $0.userMessage)) }
             .eraseToAnyPublisher()
     }
 }

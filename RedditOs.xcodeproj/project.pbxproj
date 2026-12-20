@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0BF5B3F48F094BC4B070CBF7 /* LibraryScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91225393F0E8F29378835207 /* LibraryScreens.swift */; };
+		B05B6C15A873F05BD1D33375 /* FeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B18B7800F111181408A7D40 /* FeedView.swift */; };
+		6A48F5C36B081D5AACD81DFD /* GroupViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4B04B549CD719B0A69419C0 /* GroupViews.swift */; };
 		6906880D24B743900067D973 /* SubredditPostRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6906880C24B743900067D973 /* SubredditPostRow.swift */; };
 		691747E224DBEA240017E068 /* QuickSearchResultRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 691747E124DBEA240017E068 /* QuickSearchResultRow.swift */; };
 		6918A8CB24C1FEDC008A74E1 /* FlairView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6918A8CA24C1FEDC008A74E1 /* FlairView.swift */; };
@@ -14,7 +17,6 @@
 		69222AA124CC015E009F31B4 /* PostsListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69222AA024CC015E009F31B4 /* PostsListView.swift */; };
 		69222AA324CC0291009F31B4 /* PostNoSelectionPlaceholder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69222AA224CC0291009F31B4 /* PostNoSelectionPlaceholder.swift */; };
 		69222AA524CD6A89009F31B4 /* UserHeaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69222AA424CD6A89009F31B4 /* UserHeaderView.swift */; };
-		69222AA724CD6D6C009F31B4 /* SubmittedPostsListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69222AA624CD6D6C009F31B4 /* SubmittedPostsListView.swift */; };
 		69222AAA24CD7518009F31B4 /* CommentRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69222AA924CD7518009F31B4 /* CommentRow.swift */; };
 		6924D53C24CD949D005487CA /* UserPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6924D53B24CD949D005487CA /* UserPopoverView.swift */; };
 		6924D53E24CD94B0005487CA /* UserViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6924D53D24CD94B0005487CA /* UserViewModel.swift */; };
@@ -26,7 +28,6 @@
 		692566D624B8A25A0014E0D4 /* PostDetailContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 692566D524B8A25A0014E0D4 /* PostDetailContent.swift */; };
 		692566D824B8A3190014E0D4 /* PostDetailActionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 692566D724B8A3190014E0D4 /* PostDetailActionsView.swift */; };
 		692566DA24B8A3830014E0D4 /* PostDetailHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 692566D924B8A3830014E0D4 /* PostDetailHeader.swift */; };
-		6927894924B9B75200EEFBF2 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6927894824B9B75200EEFBF2 /* ProfileView.swift */; };
 		692F237624CB3A7B006C9D40 /* SavedPostsListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 692F237524CB3A7B006C9D40 /* SavedPostsListView.swift */; };
 		693BD7732518C4FB00CA5214 /* PostDetailToolbar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 693BD7722518C4FB00CA5214 /* PostDetailToolbar.swift */; };
 		693F85D124D0690500224ADB /* NSTextField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 693F85D024D0690500224ADB /* NSTextField.swift */; };
@@ -65,7 +66,6 @@
 		69EACF2524B73DF400303A16 /* SubredditViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69EACF2424B73DF400303A16 /* SubredditViewModel.swift */; };
 		69F74E9324DAE65100E58BD8 /* AwardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69F74E9224DAE65100E58BD8 /* AwardView.swift */; };
 		69F74E9624DB0B7300E58BD8 /* QuickSearchResultsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69F74E9524DB0B7300E58BD8 /* QuickSearchResultsView.swift */; };
-		9F19B57A26505DCF00FBEEDA /* SidebarMultiView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F19B57926505DCF00FBEEDA /* SidebarMultiView.swift */; };
 		9F4537862652DF960026C19B /* SearchBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F4537852652DF960026C19B /* SearchBarView.swift */; };
 		9F4537882652ED550026C19B /* QuickSearchPostsResultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F4537872652ED550026C19B /* QuickSearchPostsResultView.swift */; };
 		9F4812CC264FC8DB007A719D /* QuickSearchFullResultsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F4812CB264FC8DB007A719D /* QuickSearchFullResultsView.swift */; };
@@ -74,6 +74,9 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		91225393F0E8F29378835207 /* LibraryScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryScreens.swift; sourceTree = "<group>"; };
+		6B18B7800F111181408A7D40 /* FeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedView.swift; sourceTree = "<group>"; };
+		A4B04B549CD719B0A69419C0 /* GroupViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupViews.swift; sourceTree = "<group>"; };
 		6906880C24B743900067D973 /* SubredditPostRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubredditPostRow.swift; sourceTree = "<group>"; };
 		691747E124DBEA240017E068 /* QuickSearchResultRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickSearchResultRow.swift; sourceTree = "<group>"; };
 		6918A8CA24C1FEDC008A74E1 /* FlairView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlairView.swift; sourceTree = "<group>"; };
@@ -81,7 +84,6 @@
 		69222AA024CC015E009F31B4 /* PostsListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostsListView.swift; sourceTree = "<group>"; };
 		69222AA224CC0291009F31B4 /* PostNoSelectionPlaceholder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostNoSelectionPlaceholder.swift; sourceTree = "<group>"; };
 		69222AA424CD6A89009F31B4 /* UserHeaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserHeaderView.swift; sourceTree = "<group>"; };
-		69222AA624CD6D6C009F31B4 /* SubmittedPostsListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubmittedPostsListView.swift; sourceTree = "<group>"; };
 		69222AA924CD7518009F31B4 /* CommentRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentRow.swift; sourceTree = "<group>"; };
 		6924D53B24CD949D005487CA /* UserPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserPopoverView.swift; sourceTree = "<group>"; };
 		6924D53D24CD94B0005487CA /* UserViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserViewModel.swift; sourceTree = "<group>"; };
@@ -93,7 +95,6 @@
 		692566D524B8A25A0014E0D4 /* PostDetailContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostDetailContent.swift; sourceTree = "<group>"; };
 		692566D724B8A3190014E0D4 /* PostDetailActionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostDetailActionsView.swift; sourceTree = "<group>"; };
 		692566D924B8A3830014E0D4 /* PostDetailHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostDetailHeader.swift; sourceTree = "<group>"; };
-		6927894824B9B75200EEFBF2 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		692F237524CB3A7B006C9D40 /* SavedPostsListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedPostsListView.swift; sourceTree = "<group>"; };
 		693BD7722518C4FB00CA5214 /* PostDetailToolbar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostDetailToolbar.swift; sourceTree = "<group>"; };
 		693F85D024D0690500224ADB /* NSTextField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NSTextField.swift; sourceTree = "<group>"; };
@@ -134,7 +135,6 @@
 		69EACF2424B73DF400303A16 /* SubredditViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubredditViewModel.swift; sourceTree = "<group>"; };
 		69F74E9224DAE65100E58BD8 /* AwardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AwardView.swift; sourceTree = "<group>"; };
 		69F74E9524DB0B7300E58BD8 /* QuickSearchResultsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickSearchResultsView.swift; sourceTree = "<group>"; };
-		9F19B57926505DCF00FBEEDA /* SidebarMultiView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarMultiView.swift; sourceTree = "<group>"; };
 		9F4537852652DF960026C19B /* SearchBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchBarView.swift; sourceTree = "<group>"; };
 		9F4537872652ED550026C19B /* QuickSearchPostsResultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickSearchPostsResultView.swift; sourceTree = "<group>"; };
 		9F4812CB264FC8DB007A719D /* QuickSearchFullResultsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickSearchFullResultsView.swift; sourceTree = "<group>"; };
@@ -228,9 +228,8 @@
 		6927894724B9B74900EEFBF2 /* Profile */ = {
 			isa = PBXGroup;
 			children = (
-				6927894824B9B75200EEFBF2 /* ProfileView.swift */,
+				91225393F0E8F29378835207 /* LibraryScreens.swift */,
 				692F237524CB3A7B006C9D40 /* SavedPostsListView.swift */,
-				69222AA624CD6D6C009F31B4 /* SubmittedPostsListView.swift */,
 			);
 			path = Profile;
 			sourceTree = "<group>";
@@ -357,9 +356,9 @@
 		69EACF2124B7299000303A16 /* Sidebar */ = {
 			isa = PBXGroup;
 			children = (
+				A4B04B549CD719B0A69419C0 /* GroupViews.swift */,
 				69EACF1224B668F200303A16 /* SidebarView.swift */,
 				694C634E24C0AA6D0017897D /* SidebarSubredditRow.swift */,
-				9F19B57926505DCF00FBEEDA /* SidebarMultiView.swift */,
 				69ACD1E42652A025008CC42C /* SidebarItem.swift */,
 			);
 			path = Sidebar;
@@ -368,6 +367,7 @@
 		69EACF2224B73AF100303A16 /* Subreddit */ = {
 			isa = PBXGroup;
 			children = (
+				6B18B7800F111181408A7D40 /* FeedView.swift */,
 				69EACF2424B73DF400303A16 /* SubredditViewModel.swift */,
 				69EACF1424B6F1E200303A16 /* SubredditPostsListView.swift */,
 				6906880C24B743900067D973 /* SubredditPostRow.swift */,
@@ -491,6 +491,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0BF5B3F48F094BC4B070CBF7 /* LibraryScreens.swift in Sources */,
+				B05B6C15A873F05BD1D33375 /* FeedView.swift in Sources */,
+				6A48F5C36B081D5AACD81DFD /* GroupViews.swift in Sources */,
 				69EACF1324B668F200303A16 /* SidebarView.swift in Sources */,
 				6970A0BF24B8343100B11031 /* PopoverSearchSubredditRow.swift in Sources */,
 				69222AA124CC015E009F31B4 /* PostsListView.swift in Sources */,
@@ -510,10 +513,8 @@
 				693F85D424D0715000224ADB /* QuickSearchBar.swift in Sources */,
 				69EACF1524B6F1E200303A16 /* SubredditPostsListView.swift in Sources */,
 				697E324D24E3F2900006F00F /* SharingPicker.swift in Sources */,
-				9F19B57A26505DCF00FBEEDA /* SidebarMultiView.swift in Sources */,
 				692F237624CB3A7B006C9D40 /* SavedPostsListView.swift in Sources */,
 				6924D53E24CD94B0005487CA /* UserViewModel.swift in Sources */,
-				69222AA724CD6D6C009F31B4 /* SubmittedPostsListView.swift in Sources */,
 				9F4812CC264FC8DB007A719D /* QuickSearchFullResultsView.swift in Sources */,
 				697E324724E3ED620006F00F /* CommentViewModel.swift in Sources */,
 				692566DA24B8A3830014E0D4 /* PostDetailHeader.swift in Sources */,
@@ -531,7 +532,6 @@
 				6924D54524CDD7D7005487CA /* UserSheetOverviewView.swift in Sources */,
 				6906880D24B743900067D973 /* SubredditPostRow.swift in Sources */,
 				69DB093824DFCBC60026811F /* SettingsKey.swift in Sources */,
-				6927894924B9B75200EEFBF2 /* ProfileView.swift in Sources */,
 				691FD7B624C75CCD002E2C9C /* SubredditPostThumbnailView.swift in Sources */,
 				69EACF1724B6F2BA00303A16 /* PostDetailView.swift in Sources */,
 				692566D824B8A3190014E0D4 /* PostDetailActionsView.swift in Sources */,
