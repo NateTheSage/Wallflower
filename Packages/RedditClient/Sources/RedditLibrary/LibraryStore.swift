@@ -43,14 +43,19 @@ public actor LibraryStore {
         isReadOnly = opened.readOnly
     }
 
-    /// `~/Library/Application Support/RedditOS/library.json` (or the sandboxed equivalent).
+    /// `~/Library/Application Support/Wallflower/library.json` (or the sandboxed equivalent).
     public static func defaultFileURL() throws -> URL {
         try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("RedditOS", isDirectory: true)
+            .appendingPathComponent(LibraryStore.appFolderName, isDirectory: true)
             .appendingPathComponent("library.json")
     }
 
-    /// Where the original RedditOS kept its favorites.
+    /// The app's folder in Application Support.
+    public static let appFolderName = "Wallflower"
+
+    /// Where the original RedditOS (shipped as Curiosity) kept its favorites. It's only found
+    /// when this app runs with that app's bundle identifier; otherwise the file can be
+    /// brought in with Import.
     public static func legacyFavoritesURL() -> URL? {
         try? FileManager.default.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
             .appendingPathComponent("redditOsData")

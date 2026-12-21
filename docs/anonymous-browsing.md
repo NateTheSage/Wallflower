@@ -1,6 +1,6 @@
 # Anonymous browsing: plan and status
 
-Goal: turn RedditOS into a FreeTube-style Reddit reader that needs no Reddit account.
+Goal: turn RedditOS (now Wallflower) into a FreeTube-style Reddit reader that needs no Reddit account.
 Lurker, not poster: read anything public, change nothing on Reddit, and keep
 subscriptions, saved posts and history on the device.
 
@@ -65,7 +65,8 @@ subscriptions, saved posts and history on the device.
     never remove or overwrite;
   - `LibraryStore`, which keeps one JSON file in Application Support. Writes replace the
     whole file in one step. An unreadable file is renamed and kept, and a file from a newer
-    version opens read-only. On first launch it brings in the original RedditOS favorites;
+    version opens read-only. On first launch it brings in the original RedditOS favorites
+    if it can see them (only under the original bundle identifier; otherwise use Import);
   - `FeedPlan`, which builds the home feed as combined `r/a+b+c/<sort>` requests (split
     when large) and merges the results.
 - 35 unit tests for it; 47 in the package in total, all passing on Linux.
@@ -110,7 +111,7 @@ Nothing in the app sends anything to Reddit any more. In detail:
   menu items and the Reply and Report buttons are removed.
 - **Save** ("Save offline") downloads the whole post: its JSON with up to 500 comments, and
   its images and gallery from Reddit's media hosts (up to 40 files, 25 MB each). They go to
-  Application Support/RedditOS/Saved Posts/<post id>/. Saving again replaces the copy;
+  Application Support/Wallflower/Saved Posts/<post id>/. Saving again replaces the copy;
   unsaving deletes it. While it downloads the button shows "Saving…", and a failure shows an
   alert. The library's Saved offline screen lists saved posts. Their comments and images come
   from the saved copy when Reddit can't be reached.
@@ -138,9 +139,10 @@ What changed for the person using the app:
   Try Again button. Comments fall back to the saved copy, with a note saying so.
 - **No sign-in code is left.** Removed: `OauthClient`, the KeychainAccess dependency,
   `CurrentUserStore`, multireddits, the Profile and Submitted screens, the `redditos://`
-  URL scheme, the account endpoints and the debug "copy token" menu. On first launch the
-  app deletes the old Keychain tokens (without ever showing a password prompt) and the
-  cached account file. The READMEs no longer ask for a `secrets.plist`.
+  URL scheme, the account endpoints and the debug "copy token" menu. The READMEs no
+  longer ask for a `secrets.plist`. (An earlier step deleted the old app's Keychain tokens
+  on first launch; Wallflower's own bundle identifier can't reach them, so that was dropped
+  in the rename.)
 - **New sidebar:**
   - Home, the feed of your subscriptions, built with `FeedPlan` from combined
     `r/a+b+c` listings, is the starting screen.
@@ -149,8 +151,8 @@ What changed for the person using the app:
     info popover or by right-clicking a subscription. Each group opens as its own feed.
   - Subscriptions, with a + to search and subscribe.
   - Recently Visited.
-- **Favorites are now subscriptions.** The old favorites were already imported into
-  subscriptions on first launch; the separate list is gone, and the old file is kept as
+- **Favorites are now subscriptions.** Old favorites become subscriptions, on first launch
+  or through Import; the separate list is gone, and the old file is kept as
   it was. Subreddit > Subscribe (⇧⌘F) replaces Toggle favorite.
 - **History screen**: open a past post (from its saved copy, or fetched by id), remove
   entries, pause or clear history.
@@ -215,3 +217,18 @@ type-checks against OpenCombine. **The app itself has not been built**: it needs
 - Will a Mac be connected through Remote Control for building, or will changes be made
   in the cloud and built by hand afterwards?
 - Stay macOS only, or also target iPad and iPhone?
+
+## Rename to Wallflower
+
+- The app, target, scheme, project and source folder are now Wallflower. The bundle
+  identifier is the placeholder `com.example.wallflower`, and no development team is set:
+  set both to your own before signing.
+- Because the bundle identifier is new, the app gets a new sandbox container and can't see
+  the old app's files. Old favorites are brought in with File > Import Library from
+  `~/Library/Containers/com.thomasricouard.curiosity/Data/Documents/redditOsData`.
+- Data lives in `Application Support/Wallflower`. Exports are written with the format name
+  `wallflower-library`; exports with the earlier name `redditos-library` still open.
+- Temporary media downloads are named `wallflower-media-*`.
+- `README.md` and `NOTICE` credit RedditOS by Thomas Ricouard (Apache 2.0), describe the
+  changes, and say the project isn't affiliated with Reddit, Inc.
+- Still to do: a new app icon (the asset catalog still has the original one).

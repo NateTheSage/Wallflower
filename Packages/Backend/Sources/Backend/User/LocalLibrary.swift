@@ -35,7 +35,7 @@ public final class LocalLibrary: ObservableObject {
 
     public init(store: LibraryStore? = nil, archive: SavedPostArchive? = nil, client: RedditClient = .shared) {
         let fileURL = (try? LibraryStore.defaultFileURL())
-            ?? FileManager.default.temporaryDirectory.appendingPathComponent("RedditOS/library.json")
+            ?? FileManager.default.temporaryDirectory.appendingPathComponent("Wallflower/library.json")
         self.store = store ?? LibraryStore(fileURL: fileURL, legacyFavoritesURL: LibraryStore.legacyFavoritesURL())
         self.archive = archive ?? SavedPostArchive(folder: (try? SavedPostArchive.defaultFolder())
             ?? fileURL.deletingLastPathComponent().appendingPathComponent("Saved Posts", isDirectory: true))

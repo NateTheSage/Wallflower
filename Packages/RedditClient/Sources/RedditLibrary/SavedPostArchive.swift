@@ -13,10 +13,10 @@ public actor SavedPostArchive {
         self.folder = folder
     }
 
-    /// `~/Library/Application Support/RedditOS/Saved Posts` (or the sandboxed equivalent).
+    /// `~/Library/Application Support/Wallflower/Saved Posts` (or the sandboxed equivalent).
     public static func defaultFolder() throws -> URL {
         try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("RedditOS", isDirectory: true)
+            .appendingPathComponent(LibraryStore.appFolderName, isDirectory: true)
             .appendingPathComponent("Saved Posts", isDirectory: true)
     }
 

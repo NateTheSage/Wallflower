@@ -330,14 +330,14 @@ final class PostDownloaderTests: XCTestCase {
         configuration.protocolClasses = [FakeReddit.self]
         FakeReddit.reset(["https://i.redd.it/big.jpg": (200, Data(repeating: 7, count: 5_000))])
         let client = RedditClient(configuration: .init(cookiePolicy: .none), session: URLSession(configuration: configuration))
-        let before = try FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory()).filter { $0.hasPrefix("redditos-media-") }
+        let before = try FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory()).filter { $0.hasPrefix("wallflower-media-") }
         do {
             _ = try await client.getMedia(URL(string: "https://i.redd.it/big.jpg")!, maxBytes: 1_000)
             XCTFail("expected the size limit to apply")
         } catch {
             XCTAssertEqual(error as? RedditClientError, .httpStatus(413))
         }
-        let after = try FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory()).filter { $0.hasPrefix("redditos-media-") }
+        let after = try FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory()).filter { $0.hasPrefix("wallflower-media-") }
         XCTAssertEqual(Set(after), Set(before), "the partial file is deleted")
         let small = try await client.getMedia(URL(string: "https://i.redd.it/big.jpg")!, maxBytes: 10_000)
         XCTAssertEqual(small.count, 5_000)

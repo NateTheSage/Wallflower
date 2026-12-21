@@ -231,19 +231,26 @@ final class LibraryTransferTests: XCTestCase {
         XCTAssertEqual(imported, library)
 
         let text = String(decoding: data, as: UTF8.self)
-        XCTAssertTrue(text.contains(#""format" : "redditos-library""#))
+        XCTAssertTrue(text.contains(#""format" : "wallflower-library""#))
         XCTAssertTrue(text.contains("2023-11-14T22:13:20Z"), "dates are readable ISO 8601")
     }
 
+    func testExportsFromBeforeTheRenameStillOpen() throws {
+        let data = Data(#"{"format":"redditos-library","version":1,"savedAt":"2026-01-01T00:00:00Z","library":{"subscriptions":[{"name":"swift","addedAt":"2026-01-01T00:00:00Z"}]}}"#.utf8)
+        let (library, format) = try LibraryTransfer.importLibrary(from: data, now: t0)
+        XCTAssertEqual(format, .libraryExport)
+        XCTAssertEqual(library.subscriptions.map(\.name), ["swift"])
+    }
+
     func testNewerVersionIsRefused() {
-        let data = Data(#"{"format":"redditos-library","version":99,"savedAt":"2026-01-01T00:00:00Z","library":{}}"#.utf8)
+        let data = Data(#"{"format":"wallflower-library","version":99,"savedAt":"2026-01-01T00:00:00Z","library":{}}"#.utf8)
         XCTAssertThrowsError(try LibraryTransfer.importLibrary(from: data, now: t0)) { error in
             XCTAssertEqual(error as? LibraryTransfer.TransferError, .newerVersion(99))
         }
     }
 
     func testMissingFieldsStillOpen() throws {
-        let data = Data(#"{"format":"redditos-library","version":1,"savedAt":"2026-01-01T00:00:00Z","library":{"subscriptions":[{"name":"swift","addedAt":"2026-01-01T00:00:00Z"}]}}"#.utf8)
+        let data = Data(#"{"format":"wallflower-library","version":1,"savedAt":"2026-01-01T00:00:00Z","library":{"subscriptions":[{"name":"swift","addedAt":"2026-01-01T00:00:00Z"}]}}"#.utf8)
         let library = try LibraryTransfer.decodeDocument(data)
         XCTAssertEqual(library.subscriptions.map(\.name), ["swift"])
         XCTAssertTrue(library.historyEnabled)
@@ -311,7 +318,7 @@ final class LibraryStoreTests: XCTestCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    private var fileURL: URL { folder.appendingPathComponent("RedditOS/library.json") }
+    private var fileURL: URL { folder.appendingPathComponent("Wallflower/library.json") }
 
     func testChangesAreSavedAndReopen() async throws {
         let store = LibraryStore(fileURL: fileURL, now: { t0 })
@@ -349,7 +356,7 @@ final class LibraryStoreTests: XCTestCase {
     }
 
     func testNewerFileOpensReadOnlyAndIsLeftAlone() async throws {
-        let original = Data(#"{"format":"redditos-library","version":2,"savedAt":"2026-01-01T00:00:00Z","library":{}}"#.utf8)
+        let original = Data(#"{"format":"wallflower-library","version":2,"savedAt":"2026-01-01T00:00:00Z","library":{}}"#.utf8)
         try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try original.write(to: fileURL)
 
@@ -448,7 +455,7 @@ final class FeedPlanTests: XCTestCase {
 final class LibrarySafetyTests: XCTestCase {
     func testHostileImportFileIsCleanedUp() throws {
         let hostile = ##"""
-        {"format":"redditos-library","version":1,"savedAt":"2026-01-01T00:00:00Z","library":{
+        {"format":"wallflower-library","version":1,"savedAt":"2026-01-01T00:00:00Z","library":{
           "subscriptions":[
             {"name":"swift","addedAt":"2026-01-01T00:00:00Z","iconURL":"http://192.168.1.1/router.png"},
             {"name":"../../api","addedAt":"2026-01-01T00:00:00Z"},

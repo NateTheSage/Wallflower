@@ -3,7 +3,9 @@ import Foundation
 /// Reads and writes libraries: the app's own file and export format, and the formats people
 /// bring with them.
 public enum LibraryTransfer {
-    public static let formatName = "redditos-library"
+    public static let formatName = "wallflower-library"
+    /// The name used before the app became Wallflower; files saved with it still open.
+    static let earlierFormatNames: Set<String> = ["redditos-library"]
     /// The version this code writes. Files with a higher version are opened read-only.
     public static let currentVersion = 1
 
@@ -49,7 +51,7 @@ public enum LibraryTransfer {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let header = try decoder.decode(Header.self, from: data)
-        guard header.format == formatName else {
+        guard header.format == formatName || earlierFormatNames.contains(header.format) else {
             throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Not a \(formatName) file"))
         }
         guard header.version <= currentVersion else {

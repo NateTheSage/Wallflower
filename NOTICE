@@ -1,0 +1,11 @@
+Wallflower
+A Reddit reader for macOS that needs no account.
+
+This product is a modified version of RedditOS (https://github.com/Dimillian/RedditOS),
+Copyright Thomas Ricouard, licensed under the Apache License, Version 2.0.
+
+Modifications include removing sign-in, voting and posting; adding anonymous reading of
+public Reddit pages; and adding a local library of subscriptions, groups, saved posts and
+history, with import and export.
+
+Wallflower is not affiliated with, endorsed by or sponsored by Reddit, Inc.

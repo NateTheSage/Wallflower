@@ -4,8 +4,8 @@ import Combine
 /// Small things kept between launches that aren't part of the library: the recently visited
 /// subreddits.
 ///
-/// The original RedditOS kept favorites here too. Favorites are now subscriptions in the
-/// library, which brings them in on first launch; they are still read and written back
+/// The original RedditOS, which this app is a fork of, kept favorites here too. Favorites are
+/// now subscriptions in the library. If this file has any, they are read and written back
 /// unchanged so the file stays readable by `LibraryStore`'s import.
 public class LocalDataStore: ObservableObject, PersistentDataStore {
     public static let shared = LocalDataStore()

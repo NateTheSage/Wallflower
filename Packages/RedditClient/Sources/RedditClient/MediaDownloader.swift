@@ -122,7 +122,7 @@ public final class MediaDownloader: NSObject, URLSessionDataDelegate, @unchecked
         let extensionHint = url.pathExtension.range(of: #"^[A-Za-z0-9]{1,5}$"#, options: .regularExpression) != nil
             ? url.pathExtension : "bin"
         let destination = FileManager.default.temporaryDirectory
-            .appendingPathComponent("redditos-media-\(UUID().uuidString)")
+            .appendingPathComponent("wallflower-media-\(UUID().uuidString)")
             .appendingPathExtension(extensionHint)
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URL, Error>) in
