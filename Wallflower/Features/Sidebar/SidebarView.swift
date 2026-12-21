@@ -103,7 +103,7 @@ struct SidebarView: View {
             NavigationLink(destination: HistoryView()) {
                 Label("History", systemImage: "clock")
             }.tag("library-history")
-        }.listItemTint(.redditBlue)
+        }.listItemTint(.fern)
     }
 
     private var groupsSection: some View {
@@ -165,7 +165,7 @@ struct SidebarView: View {
                     }
             }
         }
-        .listItemTint(.redditBlue)
+        .listItemTint(.fern)
     }
 
     @ViewBuilder

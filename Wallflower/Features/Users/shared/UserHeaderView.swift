@@ -22,7 +22,7 @@ struct UserHeaderView: View {
                     .cornerRadius(8)
             } else {
                 RoundedRectangle(cornerRadius: 8)
-                    .fill(Color.redditGray)
+                    .fill(Color.mist)
                     .frame(width: 100, height: 100)
             }
             

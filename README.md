@@ -1,3 +1,5 @@
+<p align="center"><img src="Images/brand/icon-256.png" width="128" height="128" alt="Wallflower app icon: a pink flower peeking in from the corner of a sage-green square"></p>
+
 # Wallflower
 
 **Read Reddit like a wallflower: no account, no tracking, and everything you keep stays on your Mac.**
@@ -7,7 +9,7 @@ Reddit pages the way a logged-out browser does, so there is nothing to sign in t
 you do in the app is tied to an account. Subscriptions, groups, saved posts and history live
 only on your Mac.
 
-![Image](Images/image1.png?)
+![Wallflower: read Reddit like a wallflower](Images/brand/social-preview.png)
 
 ## What it does
 
@@ -42,6 +44,25 @@ To check whether anonymous access works from your network, run `swift run reddit
 
 `docs/anonymous-browsing.md` explains how anonymous access works and what changed from the
 original app.
+
+## Look
+
+The icon is a flower peeking in from the corner: there, quietly, without taking part. Its
+source is `Images/brand/icon.svg`; the PNGs in `Wallflower/Assets.xcassets/AppIcon.appiconset`
+are rendered from it. The app's colours come from the icon:
+
+| Name | Light | Dark | Used for |
+|---|---|---|---|
+| Accent | `#4E7057` | `#93B99D` | Selection, focus, saved state |
+| Fern | `#4E7057` | `#4E7057` | Sidebar tints, flair, original-poster mark |
+| Pollen | `#E0A93A` | `#E0A93A` | Highlighted sidebar items |
+| Mist | `#D7D8DF` | `#444446` | Placeholders |
+
+Also in the icon: sage `#7F9E86` and petal pink `#F2B8C4`. Headings in the social image are set
+in Fraunces, and body text in Inter.
+
+The repository's social image is `Images/brand/social-preview.png` (1280 × 640). GitHub
+doesn't read it from the repository: upload it under Settings > General > Social preview.
 
 ## Coming from RedditOS or Curiosity
 

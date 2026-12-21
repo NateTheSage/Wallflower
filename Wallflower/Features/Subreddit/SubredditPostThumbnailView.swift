@@ -41,7 +41,7 @@ struct SubredditPostThumbnailView: View {
                 ZStack(alignment: .center) {
                     RoundedRectangle(cornerRadius: 8)
                         .frame(width: 80, height: 60)
-                        .foregroundColor(.redditGray)
+                        .foregroundColor(.mist)
                     if post.url != nil {
                         if post.selftext == nil || post.selftext?.isEmpty == true {
                             Image(systemName: "link")

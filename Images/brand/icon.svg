@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Wallflower</title>
+  <defs>
+    <clipPath id="sq"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8AA891"/>
+      <stop offset="1" stop-color="#76957E"/>
+    </linearGradient>
+    <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6E8D76"/>
+      <stop offset="1" stop-color="#66846E"/>
+    </linearGradient>
+    <radialGradient id="petal" cx="0" cy="-30" r="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#EBA3B3"/>
+      <stop offset=".45" stop-color="#F3BCC8"/>
+      <stop offset="1" stop-color="#F6C9D3"/>
+    </radialGradient>
+    <radialGradient id="pollen" cx="-20" cy="-24" r="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F8D77A"/>
+      <stop offset="1" stop-color="#EDB943"/>
+    </radialGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity=".28"/>
+    </filter>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="-8" dy="14" stdDeviation="16" flood-color="#2E4636" flood-opacity=".35"/>
+    </filter>
+    <g id="petals">
+      <ellipse cx="0" cy="-92" rx="62" ry="98"/>
+      <ellipse cx="0" cy="-92" rx="62" ry="98" transform="rotate(72)"/>
+      <ellipse cx="0" cy="-92" rx="62" ry="98" transform="rotate(144)"/>
+      <ellipse cx="0" cy="-92" rx="62" ry="98" transform="rotate(216)"/>
+      <ellipse cx="0" cy="-92" rx="62" ry="98" transform="rotate(288)"/>
+    </g>
+  </defs>
+  <g filter="url(#shadow)">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  </g>
+  <g clip-path="url(#sq)">
+    <path d="M100 800 C 330 740 560 760 924 680 L924 924 L100 924 Z" fill="url(#hill)"/>
+    <path d="M560 924 C 580 840 640 790 720 760" fill="none" stroke="#3F5E47" stroke-width="32" stroke-linecap="round"/>
+    <path d="M600 850 C 500 830 440 770 430 700 C 520 700 590 760 600 850 Z" fill="#4E7057"/>
+    <path d="M598 846 C 530 810 480 770 446 712" fill="none" stroke="#5F826A" stroke-width="8" stroke-linecap="round"/>
+    <g transform="translate(780 700) rotate(-14) scale(1.75)">
+      <g filter="url(#soft)" fill="url(#petal)"><use href="#petals"/></g>
+      <g stroke="#E39AAB" stroke-width="5" stroke-linecap="round" fill="none" opacity=".7">
+        <path d="M0 -56 L0 -150"/>
+        <path d="M0 -56 L0 -150" transform="rotate(72)"/>
+        <path d="M0 -56 L0 -150" transform="rotate(144)"/>
+        <path d="M0 -56 L0 -150" transform="rotate(216)"/>
+        <path d="M0 -56 L0 -150" transform="rotate(288)"/>
+      </g>
+      <circle r="50" fill="url(#pollen)"/>
+      <g fill="#D99A2B" opacity=".55">
+        <circle cx="-14" cy="12" r="5"/><circle cx="12" cy="18" r="5"/><circle cx="20" cy="-6" r="5"/><circle cx="-4" cy="-18" r="5"/><circle cx="-22" cy="-6" r="4"/><circle cx="2" cy="2" r="4"/>
+      </g>
+    </g>
+  </g>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="#FFFFFF" stroke-opacity=".12" stroke-width="3"/>
+</svg>

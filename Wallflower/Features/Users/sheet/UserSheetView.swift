@@ -29,7 +29,7 @@ struct UserSheetView: View {
                     Label("Posts", systemImage: "square.and.pencil").tag(2)
                     Label("Comments", systemImage: "text.bubble").tag(3)
                     Label("Awards", systemImage: "rosette").tag(4)
-                }.accentColor(.redditBlue)
+                }.accentColor(.fern)
                 
             }
             .listStyle(SidebarListStyle())

@@ -17,16 +17,20 @@ extension Color {
         Color("InvertedTextColor")
     }
     
-    static public var redditBlue: Color {
-        Color("RedditBlue")
+    /// Deep sage from the app icon's leaf. The same in light and dark mode, so white text on it
+    /// stays readable (flair, for example).
+    static public var fern: Color {
+        Color("Fern")
     }
     
-    static public var redditGold: Color {
-        Color("RedditGold")
+    /// The yellow of the icon's flower centre.
+    static public var pollen: Color {
+        Color("Pollen")
     }
     
-    static public var redditGray: Color {
-        Color("RedditGray")
+    /// A soft neutral grey for placeholders.
+    static public var mist: Color {
+        Color("Mist")
     }
 }
 

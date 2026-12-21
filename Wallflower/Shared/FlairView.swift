@@ -26,7 +26,7 @@ struct FlairView: View {
             }
             return Color(hex: color)
         }
-        return .redditBlue
+        return .fern
     }
     
     var textColor: Color {

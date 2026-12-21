@@ -48,7 +48,7 @@ struct CommentRow: View {
                                 HStack(spacing: 4) {
                                     if viewModel.comment.isSubmitter == true {
                                         Image(systemName: "music.mic")
-                                            .foregroundColor(.redditBlue)
+                                            .foregroundColor(.fern)
                                     } else {
                                         Image(systemName: "person")
                                     }

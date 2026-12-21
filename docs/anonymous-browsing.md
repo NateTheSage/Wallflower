@@ -231,4 +231,9 @@ type-checks against OpenCombine. **The app itself has not been built**: it needs
 - Temporary media downloads are named `wallflower-media-*`.
 - `README.md` and `NOTICE` credit RedditOS by Thomas Ricouard (Apache 2.0), describe the
   changes, and say the project isn't affiliated with Reddit, Inc.
-- Still to do: a new app icon (the asset catalog still has the original one).
+- New icon: a pink flower peeking in from the corner of a sage-green square, drawn in
+  `Images/brand/icon.svg`, with every size rendered into the asset catalog. The old icon
+  and its Sketch file are gone.
+- The colours named after Reddit (RedditBlue, RedditGold, RedditGray) are now Fern, Pollen
+  and Mist, taken from the icon; the accent colour is sage instead of Reddit orange.
+- `Images/brand/social-preview.png` is the repository's social image.

@@ -48,7 +48,7 @@ struct SidebarView: View {
                 NavigationLink(destination: SavedPostsListView()) {
                     Label("Saved", systemImage: "archivebox")
                 }.tag("Saved")
-            }.listItemTint(.redditBlue)
+            }.listItemTint(.fern)
             
             Section(header: subredditsHeader) {
                 ForEach(localData.favorites) { reddit in
@@ -70,7 +70,7 @@ struct SidebarView: View {
                     }
                 }.animation(nil)
             }
-            .listItemTint(.redditGold)
+            .listItemTint(.pollen)
             .animation(.easeInOut)
                         
             if let subs = currentUser.subscriptions, currentUser.user != nil {
@@ -99,7 +99,7 @@ struct SidebarView: View {
                             }
                         }
                     }.animation(nil)
-                }.listItemTint(.redditBlue)
+                }.listItemTint(.fern)
             }
         }
         .animation(nil)
