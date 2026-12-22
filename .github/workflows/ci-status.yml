@@ -1,0 +1,33 @@
+name: CI status
+
+# Gives the README badge the verdict of the "CI result" job in the CI workflow. The CI run
+# itself can show as cancelled when an Apple silicon job wasn't picked up, even though its
+# Intel fallback passed.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    branches: [master]
+    types: [completed]
+
+permissions:
+  actions: read
+
+jobs:
+  status:
+    name: CI status
+    if: ${{ github.event.workflow_run.event == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read the CI result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          result=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.name == "CI result")] | last | .conclusion // "missing"')
+          echo "CI result for $RUN_URL: $result"
+          [ "$result" = success ]

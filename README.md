@@ -2,7 +2,7 @@
 
 # Wallflower
 
-[![CI](https://github.com/NateTheSage/Wallflower/actions/workflows/ci.yml/badge.svg)](https://github.com/NateTheSage/Wallflower/actions/workflows/ci.yml)
+[![CI](https://github.com/NateTheSage/Wallflower/actions/workflows/ci-status.yml/badge.svg)](https://github.com/NateTheSage/Wallflower/actions/workflows/ci.yml)
 
 **Read Reddit like a wallflower: no account, no tracking, and everything you keep stays on your Mac.**
 
@@ -44,7 +44,8 @@ registration or `secrets.plist` is needed.
 To check whether anonymous access works from your network, run `swift run reddit-probe` in
 `Packages/RedditClient`. The package tests run with `swift test` in the same folder.
 GitHub Actions runs the package tests on macOS and Linux and builds the app (unsigned) for
-every push and pull request; see `.github/workflows/ci.yml`.
+every push and pull request; see `.github/workflows/ci.yml`. If no Apple silicon Mac picks
+up a macOS job, the same job runs on an Intel Mac instead.
 
 `docs/anonymous-browsing.md` explains how anonymous access works and what changed from the
 original app.

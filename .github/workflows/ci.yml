@@ -13,13 +13,38 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# The macOS jobs run on Apple silicon. GitHub cancels a job that no machine picks up within
+# about 15 minutes; when that happens, the matching "(Intel fallback)" job runs the same
+# steps on an Intel Mac. A job that fails on its own (a test or compile error) is not
+# repeated. GitHub is retiring its Intel Mac machines, so the fallback jobs are temporary.
+
 jobs:
   packages-macos:
     name: Packages (macOS)
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: RedditClient tests
+        working-directory: Packages/RedditClient
+        run: swift test
+      - name: Backend tests
+        working-directory: Packages/Backend
+        run: swift test
+      - name: UI tests
+        working-directory: Packages/UI
+        run: swift test
+
+  packages-macos-intel:
+    name: Packages (macOS, Intel fallback)
+    needs: packages-macos
+    if: ${{ !cancelled() && needs.packages-macos.result == 'cancelled' }}
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
       - name: Xcode version
         run: xcodebuild -version
       - name: RedditClient tests
@@ -37,28 +62,36 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Xcode version
         run: xcodebuild -version
       - name: Build Wallflower
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -project Wallflower.xcodeproj \
-            -scheme Wallflower \
-            -configuration Debug \
-            -destination 'platform=macOS' \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            | tee build.log | grep -E "error:|warning: .*deprecated|BUILD (SUCCEEDED|FAILED)" || true
-          grep -q "BUILD SUCCEEDED" build.log
+        run: .github/scripts/build-app.sh
       - name: Keep the build log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: app-build-log
+          name: app-build-log-arm64
+          path: build.log
+          if-no-files-found: ignore
+
+  app-intel:
+    name: App build (macOS, Intel fallback)
+    needs: app
+    if: ${{ !cancelled() && needs.app.result == 'cancelled' }}
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: Build Wallflower
+        run: .github/scripts/build-app.sh
+      - name: Keep the build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-build-log-intel
           path: build.log
           if-no-files-found: ignore
 
@@ -68,7 +101,31 @@ jobs:
     timeout-minutes: 20
     container: swift:6.1-noble
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: RedditClient tests
         working-directory: Packages/RedditClient
         run: swift test
+
+  result:
+    name: CI result
+    needs: [packages-linux, packages-macos, packages-macos-intel, app, app-intel]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check that every part passed on at least one machine
+        env:
+          LINUX: ${{ needs.packages-linux.result }}
+          PACKAGES: ${{ needs.packages-macos.result }}
+          PACKAGES_INTEL: ${{ needs.packages-macos-intel.result }}
+          APP: ${{ needs.app.result }}
+          APP_INTEL: ${{ needs.app-intel.result }}
+        run: |
+          echo "Packages (Linux):        $LINUX"
+          echo "Packages (macOS):        $PACKAGES / Intel fallback: $PACKAGES_INTEL"
+          echo "App build (macOS):       $APP / Intel fallback: $APP_INTEL"
+          ok=true
+          [ "$LINUX" = success ] || ok=false
+          [ "$PACKAGES" = success ] || [ "$PACKAGES_INTEL" = success ] || ok=false
+          [ "$APP" = success ] || [ "$APP_INTEL" = success ] || ok=false
+          if [ "$ok" = true ]; then echo "CI passed."; else echo "CI did not pass."; exit 1; fi
