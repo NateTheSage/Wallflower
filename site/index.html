@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wallflower</title>
+<meta name="description" content="Read Reddit on your Mac with no account and no tracking. Everything you keep stays on your computer.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Wallflower: read Reddit like a wallflower">
+<meta property="og:description" content="Read Reddit on your Mac with no account and no tracking. Everything you keep stays on your computer.">
+<meta property="og:url" content="@URL@/">
+<meta property="og:image" content="@URL@/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#7f9e86">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <img class="icon" src="icon.svg" width="124" height="124" alt="">
+  <h1>Wallflower</h1>
+  <p class="first">Read Reddit like a wallflower</p>
+  <p class="pitch">No account, no tracking, and everything you keep stays on your Mac.</p>
+
+  <section class="demo" aria-labelledby="demo-title">
+    <h2 id="demo-title">Saving means keeping</h2>
+    <p id="demo-text">Say you saved this post. See what happens when it disappears.</p>
+    <input type="checkbox" id="gone" aria-describedby="demo-text">
+    <label for="gone"><span class="before">Delete it from Reddit</span><span class="after">Put it back</span></label>
+    <div class="posts">
+      <div class="post original">
+        <h3>On Reddit</h3>
+        <div class="before"><strong>My sage finally flowered</strong><span>Three years on a windowsill, and this week it bloomed.</span><small>12 comments</small></div>
+        <div class="after"><strong>[deleted]</strong><span>This post was removed by the person who posted it.</span></div>
+      </div>
+      <div class="post saved">
+        <h3>Saved on your Mac</h3>
+        <div><strong>My sage finally flowered</strong><span>Three years on a windowsill, and this week it bloomed.</span><small>12 comments</small></div>
+      </div>
+    </div>
+    <p class="small">A made-up post. Wallflower keeps the text, comments, images and Reddit-hosted video.</p>
+  </section>
+
+  <section aria-labelledby="more-title">
+    <h2 id="more-title">Quiet by design</h2>
+    <ul>
+      <li><strong>Your own feeds.</strong> Subscribe to communities and sort them into groups, all stored on your Mac.</li>
+      <li><strong>Your own history.</strong> Clear it or turn it off whenever you like.</li>
+      <li><strong>Your own data.</strong> Import from Reddit's data export, and take your library with you as one file.</li>
+      <li><strong>Reading only.</strong> Wallflower doesn't post, comment, vote or send messages.</li>
+    </ul>
+  </section>
+
+  <section class="build" aria-labelledby="build-title">
+    <h2 id="build-title">Get Wallflower</h2>
+    <p>There's no download yet, so you build it yourself. You need Xcode 16 or later, and it runs on macOS 12 or later.</p>
+    <ol>
+      <li>Get the source: <code>git clone https://github.com/NateTheSage/Wallflower.git</code></li>
+      <li>Open <code>Wallflower.xcodeproj</code>.</li>
+      <li>Under Signing &amp; Capabilities, choose your team and set a bundle identifier of your own.</li>
+      <li>Build and run the Wallflower scheme.</li>
+    </ol>
+    <a class="button" href="https://github.com/NateTheSage/Wallflower">See the source on GitHub</a>
+  </section>
+
+  <nav aria-label="More links">
+    <a href="https://github.com/NateTheSage/Wallflower/blob/master/docs/anonymous-browsing.md">How it reads without an account</a>
+    <!-- Change to https://natethesage.github.io/ once that site is live -->
+    <a href="https://github.com/NateTheSage">More by NateTheSage</a>
+  </nav>
+  <p class="small">A fork of <a href="https://github.com/Dimillian/RedditOS">RedditOS</a> by Thomas Ricouard. Wallflower is an independent project, not affiliated with or endorsed by Reddit, Inc.</p>
+</main>
+</body>
+</html>
