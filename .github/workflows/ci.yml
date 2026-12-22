@@ -18,9 +18,10 @@ concurrency:
 # steps on an Intel Mac. A job that fails on its own (a test or compile error) is not
 # repeated. GitHub is retiring its Intel Mac machines, so the fallback jobs are temporary.
 #
-# The fallbacks use always(): GitHub counts a job no machine picked up as cancelling the
-# run, so !cancelled() would skip them exactly when they're needed. If the run was really
-# cancelled because a newer commit replaced it, the fallback stops at its first step.
+# A job no machine picked up shows as cancelled on the run page, but jobs that depend on it
+# see its result as "abandoned", and the run counts as cancelled. So the fallbacks use
+# always() and accept either result. If the run was really cancelled because a newer commit
+# replaced it, the fallback stops at its first step.
 
 jobs:
   packages-macos:
@@ -44,7 +45,7 @@ jobs:
   packages-macos-intel:
     name: Packages (macOS, Intel fallback)
     needs: packages-macos
-    if: ${{ always() && needs.packages-macos.result == 'cancelled' }}
+    if: ${{ always() && (needs.packages-macos.result == 'abandoned' || needs.packages-macos.result == 'cancelled') }}
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
@@ -90,7 +91,7 @@ jobs:
   app-intel:
     name: App build (macOS, Intel fallback)
     needs: app
-    if: ${{ always() && needs.app.result == 'cancelled' }}
+    if: ${{ always() && (needs.app.result == 'abandoned' || needs.app.result == 'cancelled') }}
     runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
