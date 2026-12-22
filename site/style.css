@@ -1,0 +1,48 @@
+/* Wallflower's page: the icon's sage ground, with the flower peeking in from the corner. */
+@font-face{font-family:Fraunces;src:url(fraunces.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:400 700;font-display:swap}
+:root{color-scheme:light;--ink:#1f3327;--soft:#4b6353;--fern:#4e7057;--sage:#7f9e86;--mist:#e9f0ea;--petal:#f2b8c4;--pollen:#edb943}
+*{box-sizing:border-box;min-width:0}
+body{position:relative;margin:0;padding:48px 16px 72px;background:var(--sage) url(pattern.svg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif}
+/* Behind the card, half out of view */
+body::after{content:"";position:fixed;z-index:0;right:-90px;bottom:-80px;width:clamp(300px,36vw,520px);aspect-ratio:1;background:url(flower.svg) center/contain no-repeat;pointer-events:none}
+main{position:relative;z-index:1;max-width:688px;margin:auto;padding:36px clamp(20px,8vw,64px) 40px;border-radius:28px;background:#fffdfb;box-shadow:0 14px 40px rgb(31 51 39/.28);text-align:center}
+.icon{display:block;margin:0 auto}
+h1,h2{font-family:Fraunces,Georgia,serif;font-weight:700;line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+h1{margin:4px 0 0;font-size:clamp(46px,12vw,72px)}
+h2{margin:0 0 10px;font-size:29px;letter-spacing:0;word-spacing:.12em}
+p{margin:0 0 14px;text-wrap:pretty}
+a{color:var(--fern);text-underline-offset:3px}
+a:hover{color:var(--ink)}
+:focus-visible{outline:3px solid #b4506a;outline-offset:3px}
+.first{margin-top:12px;font-size:21px;font-weight:600}
+.pitch{max-width:27em;margin-inline:auto;color:var(--soft)}
+.small{margin:14px 0 0;font-size:14px;color:var(--soft)}
+section{margin-top:44px}
+.demo{margin:36px calc(-1*clamp(4px,5vw,36px)) 0;padding:28px clamp(16px,4vw,28px) 24px;border-radius:20px;background:var(--mist)}
+.demo input{position:absolute;opacity:0}
+.demo label,.button{display:inline-block;padding:11px 22px;border-radius:99px;background:var(--fern);color:#fff;font-weight:600;text-decoration:none;cursor:pointer}
+.demo label:hover,.button:hover{background:var(--ink);color:#fff}
+.demo input:focus-visible+label{outline:3px solid #b4506a;outline-offset:3px}
+.after,#gone:checked~* .before{display:none}
+#gone:checked~label .after{display:inline}
+#gone:checked~.posts .after{display:block}
+.posts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px;text-align:left}
+.post{min-height:206px;padding:16px 18px;border-radius:14px;background:#fff}
+.post h3{margin:0 0 12px;font-size:14px;font-weight:600;color:var(--soft)}
+.post strong,.post span,.post small{display:block}
+.post strong{font-size:18px;line-height:1.3}
+.post span{margin-top:6px;font-size:15px;line-height:1.5}
+.post small{margin-top:10px;font-size:14px;color:var(--soft)}
+.saved{background:#fbe6ea}
+#gone:checked~.posts .original{background:transparent;box-shadow:inset 0 0 0 2px #c3d2c6;color:var(--soft)}
+ul,ol{margin:0;padding:0;text-align:left}
+ul{display:grid;grid-template-columns:1fr 1fr;gap:20px 32px;margin-top:20px;list-style:none}
+ul strong{display:block}
+ol{margin:18px 0 24px;padding-left:24px}
+ol li{margin:10px 0;padding-left:4px}
+ol li::marker{font-weight:700;color:var(--fern)}
+code{font:600 .88em ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 28px;margin:36px 0 8px}
+nav a{padding:8px 0;font-weight:600}
+@media(max-width:560px){body{padding:16px 16px 200px;background:url(flower.svg) right -60px bottom -70px/300px no-repeat,var(--sage) url(pattern.svg)}body::after{display:none}main{border-radius:22px}.posts,ul{grid-template-columns:1fr}.post{min-height:0}.original{min-height:180px}}
