@@ -2,6 +2,8 @@
 
 # Wallflower
 
+[![CI](https://github.com/NateTheSage/Wallflower/actions/workflows/ci.yml/badge.svg)](https://github.com/NateTheSage/Wallflower/actions/workflows/ci.yml)
+
 **Read Reddit like a wallflower: no account, no tracking, and everything you keep stays on your Mac.**
 
 Wallflower is a SwiftUI Reddit reader for macOS, in the spirit of FreeTube. It reads public
@@ -41,6 +43,8 @@ registration or `secrets.plist` is needed.
 
 To check whether anonymous access works from your network, run `swift run reddit-probe` in
 `Packages/RedditClient`. The package tests run with `swift test` in the same folder.
+GitHub Actions runs the package tests on macOS and Linux and builds the app (unsigned) for
+every push and pull request; see `.github/workflows/ci.yml`.
 
 `docs/anonymous-browsing.md` explains how anonymous access works and what changed from the
 original app.
